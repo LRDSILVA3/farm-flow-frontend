@@ -246,8 +246,8 @@ export const SchedulePage = () => {
   // Ordenação (Ponto 4)
   const [sortBy, setSortBy] = useState<"date_asc" | "date_desc" | "client_asc" | "area_desc" | "area_asc" | "progress">("date_asc");
 
-  // Visualização por Pedido vs por Talhão (Ponto 5)
-  const [viewMode, setViewMode] = useState<"orders" | "plots">("orders");
+  // Visualização por Área / Talhão vs por Pedido (Ponto 5 - Padrão: por Área/Talhão)
+  const [viewMode, setViewMode] = useState<"plots" | "orders">("plots");
 
   // Filtros de Data Personalizados De / Até (Ponto 7 & 9)
   const [dateTypeFilter, setDateTypeFilter] = useState<"schedule" | "execution" | "order">("schedule");
@@ -683,6 +683,98 @@ export const SchedulePage = () => {
     return Object.values(farmMap);
   }, [filteredExecutions]);
 
+  // Lista operacional de linhas desmembradas por Área / Talhão (Ponto 5)
+  const plotRows = useMemo(() => {
+    const rows: Array<{
+      rowId: string;
+      execution: Execution;
+      plotId: string;
+      plotName: string;
+      plotArea: number;
+      executedArea: number;
+      remainingArea: number;
+      percent: number;
+      status: string;
+      scheduledDate: string;
+    }> = [];
+
+    filteredExecutions.forEach((exec) => {
+      const rawPlots = exec.rawOrder?.plots;
+      const totalOrdArea = parseFloat(exec.area) || 0;
+      const totalOrdExec = (exec.partialExecutions || []).reduce(
+        (sum, p) => sum + (parseFloat(p.executedArea) || 0),
+        0
+      );
+
+      let pList: Array<{ id: string; name: string; area: number }> = [];
+      if (Array.isArray(rawPlots) && rawPlots.length > 0) {
+        pList = rawPlots.map((p: any, idx: number) => {
+          const name = typeof p === 'string' ? p : (p.name || p.id || `Talhão ${idx + 1}`);
+          const pArea = typeof p === 'object' && p.area && Number(p.area) > 0
+            ? Number(p.area)
+            : (totalOrdArea > 0 ? totalOrdArea / rawPlots.length : 0);
+          return {
+            id: typeof p === 'object' && p.id ? String(p.id) : `plot-${idx}`,
+            name,
+            area: pArea,
+          };
+        });
+      } else {
+        pList = [{
+          id: 'geral',
+          name: 'Área Geral / Consolidada',
+          area: totalOrdArea,
+        }];
+      }
+
+      pList.forEach((plot, pIdx) => {
+        const splitsForPlot = (exec.partialExecutions || [])
+          .flatMap((pe) => pe.splits || [])
+          .filter((s) => s.plotName && s.plotName.toLowerCase().trim() === plot.name.toLowerCase().trim());
+
+        let plotExec = splitsForPlot.reduce((s, item) => s + (item.areaHa || 0), 0);
+
+        if (plotExec === 0) {
+          if (pList.length === 1) {
+            plotExec = totalOrdExec;
+          } else if (totalOrdArea > 0 && plot.area > 0 && totalOrdExec > 0) {
+            plotExec = Math.min(plot.area, (plot.area / totalOrdArea) * totalOrdExec);
+          }
+        }
+
+        const plotArea = plot.area > 0 ? plot.area : (totalOrdArea / pList.length) || 0;
+        const remaining = Math.max(0, plotArea - plotExec);
+        const percent = plotArea > 0 ? Math.min(100, Math.round((plotExec / plotArea) * 100)) : (totalOrdExec > 0 ? 100 : 0);
+
+        let rowStatus = exec.status;
+        if (exec.status !== 'Cancelado') {
+          if (percent >= 100) rowStatus = 'Concluído';
+          else if (percent > 0) rowStatus = 'Em Andamento';
+        }
+
+        const schedForPlot = (exec.schedules || []).find(
+          (s: any) => s.plotName && s.plotName.toLowerCase().trim() === plot.name.toLowerCase().trim()
+        );
+        const schedDate = schedForPlot?.scheduledDate || schedForPlot?.date || exec.scheduledDate;
+
+        rows.push({
+          rowId: `${exec.id}-${plot.id || pIdx}`,
+          execution: exec,
+          plotId: plot.id,
+          plotName: plot.name,
+          plotArea,
+          executedArea: plotExec,
+          remainingArea: remaining,
+          percent,
+          status: rowStatus,
+          scheduledDate: schedDate,
+        });
+      });
+    });
+
+    return rows;
+  }, [filteredExecutions]);
+
   // Identifica se o serviço selecionado é uma aplicação que envolve produtos (ATV, Pulverização, Insumos)
   const isSelectedApplicationService = useMemo(() => {
     if (!selectedExecution) return false;
@@ -806,8 +898,8 @@ export const SchedulePage = () => {
     return list;
   }, [selectedExecution, farmsList]);
 
-  // Abrir Modal de Nova Execução com preenchimento automático do saldo restante
-  const openExecutionModal = (execution: Execution) => {
+  // Abrir Modal de Nova Execução com preenchimento automático do saldo restante e talhão
+  const openExecutionModal = (execution: Execution, preselectedPlot?: string, preselectedPlotArea?: number) => {
     if ((execution.status || '').toLowerCase() === 'pendente') {
       toast({
         title: "Pedido Aguardando Aprovação",
@@ -819,14 +911,16 @@ export const SchedulePage = () => {
     setSelectedExecution(execution);
     const totalArea = parseFloat(execution.area || "0");
     const alreadyDone = execution.partialExecutions.reduce((sum, p) => sum + (parseFloat(p.executedArea) || 0), 0);
-    const remaining = Math.max(0, totalArea - alreadyDone);
+    const remaining = preselectedPlotArea !== undefined && preselectedPlotArea > 0
+      ? preselectedPlotArea
+      : Math.max(0, totalArea - alreadyDone);
 
     setPartialExecutionForm({
       date: getLocalDateISO(),
       executedArea: remaining > 0 ? remaining.toFixed(2) : "",
       equipmentNames: [...execution.equipmentNames],
       collaborators: [...execution.collaborators],
-      notes: ""
+      notes: preselectedPlot ? `Apontamento em ${preselectedPlot}` : ""
     });
     setExecutionSplits([]);
     setSplitOperator(execution.collaborators[0] || "");
@@ -852,11 +946,12 @@ export const SchedulePage = () => {
     const farmName = execution.farmName || execution.rawOrder?.farm?.name;
     const farm = farmsList.find((f: any) => (farmId && f.id === farmId) || (farmName && f.name?.toLowerCase() === farmName?.toLowerCase()));
     const firstPlot =
+      preselectedPlot ||
       (Array.isArray(orderPlots) && orderPlots.length > 0 ? (typeof orderPlots[0] === 'string' ? orderPlots[0] : orderPlots[0]?.name) : null) ||
       (farm && Array.isArray(farm.plots) && farm.plots.length > 0 ? farm.plots[0]?.name : "");
 
     setSplitPlot(firstPlot || "");
-    setSplitArea("");
+    setSplitArea(remaining > 0 ? remaining.toFixed(2) : "");
     setIsExecutionModalOpen(true);
   };
 
@@ -1632,21 +1727,8 @@ export const SchedulePage = () => {
           {/* Alternador de Unidade ha / alq (Ponto 3) */}
           <AreaUnitToggle unit={unit} onChange={setUnit} />
 
-          {/* Alternador de Modo de Visualização (Ponto 5) */}
+          {/* Alternador de Modo de Visualização (Ponto 5 - Padrão por Talhão / Área) */}
           <div className="inline-flex items-center rounded-md border border-input bg-muted/40 p-0.5 text-xs">
-            <button
-              type="button"
-              onClick={() => setViewMode("orders")}
-              className={cn(
-                "px-2.5 py-1 text-xs font-medium rounded transition-all flex items-center gap-1.5",
-                viewMode === "orders"
-                  ? "bg-white text-emerald-800 shadow-sm font-bold border border-emerald-200"
-                  : "text-muted-foreground hover:text-foreground"
-              )}
-            >
-              <Grid className="w-3.5 h-3.5" />
-              Por Pedido
-            </button>
             <button
               type="button"
               onClick={() => setViewMode("plots")}
@@ -1658,7 +1740,20 @@ export const SchedulePage = () => {
               )}
             >
               <MapPin className="w-3.5 h-3.5" />
-              Por Talhão / Área
+              Por Área / Talhão
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode("orders")}
+              className={cn(
+                "px-2.5 py-1 text-xs font-medium rounded transition-all flex items-center gap-1.5",
+                viewMode === "orders"
+                  ? "bg-white text-emerald-800 shadow-sm font-bold border border-emerald-200"
+                  : "text-muted-foreground hover:text-foreground"
+              )}
+            >
+              <Grid className="w-3.5 h-3.5" />
+              Consolidado por Pedido
             </button>
           </div>
 
@@ -1955,103 +2050,273 @@ export const SchedulePage = () => {
         )}
       </Card>
 
-      {/* VISÃO POR ÁREA / TALHÃO (Ponto 5) */}
+      {/* VISÃO OPERACIONAL POR ÁREA / TALHÃO (Padrão) */}
       {viewMode === "plots" && (
-        <div className="space-y-4">
-          {plotGroupedData.length === 0 ? (
-            <Card className="p-10 text-center text-muted-foreground text-sm">
-              <div className="flex flex-col items-center justify-center space-y-2">
-                <MapPin className="h-8 w-8 text-muted-foreground/40" />
-                <p className="text-sm font-medium text-slate-700">Nenhum talhão ou área encontrado</p>
-                <p className="text-xs text-muted-foreground">Tente limpar os filtros para visualizar os talhões cadastrados.</p>
-              </div>
-            </Card>
-          ) : (
-            plotGroupedData.map((farmGroup, fIdx) => (
-              <Card key={fIdx} className="overflow-hidden border shadow-sm">
-                <div className="p-3 bg-muted/40 border-b flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
-                    <span className="text-lg">🏡</span>
-                    <div>
-                      <h3 className="font-bold text-sm text-foreground">{farmGroup.farmName}</h3>
-                      <span className="text-xs text-muted-foreground">Produtor: {farmGroup.clientName}</span>
-                    </div>
-                  </div>
-                  <Badge variant="outline" className="text-xs bg-white font-medium">
-                    {Object.keys(farmGroup.plots).length} {Object.keys(farmGroup.plots).length === 1 ? 'talhão' : 'talhões'}
-                  </Badge>
+        <>
+          {/* Visão Mobile em Cards por Área / Talhão */}
+          <div className="space-y-3 md:hidden">
+            {plotRows.length === 0 ? (
+              <Card className="p-10 text-center text-muted-foreground text-sm">
+                <div className="flex flex-col items-center justify-center space-y-2">
+                  <MapPin className="h-8 w-8 text-muted-foreground/40" />
+                  <p className="text-sm font-medium text-slate-700">Nenhum talhão ou área encontrado</p>
+                  <p className="text-xs text-muted-foreground">Tente limpar os filtros para visualizar os talhões cadastrados.</p>
                 </div>
+              </Card>
+            ) : (
+              plotRows.map((row) => {
+                const { execution, plotName, plotArea, executedArea, remainingArea, percent, status } = row;
+                const isCanceled = execution.status === "Cancelado";
+                const sentCount = analysesCountByOrderId[execution.orderId || execution.id] || 0;
 
-                <div className="p-3 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
-                  {Object.values(farmGroup.plots).map((plot) => {
-                    const plotExecutions = plot.executions;
-                    return (
-                      <div key={plot.plotId} className="border rounded-lg p-3 bg-card space-y-2.5">
-                        <div className="flex items-center justify-between">
-                          <div className="flex items-center gap-1.5 font-semibold text-xs text-slate-800">
-                            <MapPin className="h-3.5 w-3.5 text-emerald-600" />
-                            <span>{plot.plotName}</span>
-                          </div>
-                          <Badge variant="outline" className="text-[11px] font-bold bg-slate-50 text-slate-700">
-                            {formatArea(plot.plotArea)}
+                return (
+                  <Card key={row.rowId} className="p-4 space-y-3 hover:shadow-md transition-shadow">
+                    <div className="flex justify-between items-start gap-2">
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <span className="font-bold text-sm text-foreground">{execution.clientName}</span>
+                          <span className="text-xs text-muted-foreground">• {execution.farmName}</span>
+                        </div>
+                        <div className="mt-1 flex items-center gap-2">
+                          <Badge variant="outline" className="text-xs font-bold text-emerald-800 bg-emerald-50 border-emerald-300">
+                            📍 {plotName} ({formatArea(plotArea)})
                           </Badge>
                         </div>
+                      </div>
+                      <Badge variant="outline" className={`text-xs font-medium border ${getStatusBadge(status)}`}>
+                        {status}
+                      </Badge>
+                    </div>
 
-                        <div className="space-y-1.5 text-xs pt-1 border-t">
-                          <span className="text-[11px] font-medium text-muted-foreground block">
-                            Atividades vinculadas ({plotExecutions.length}):
-                          </span>
-                          {plotExecutions.map((exec) => {
-                            const totalArea = parseFloat(exec.area) || 0;
-                            const executedArea = (exec.partialExecutions || []).reduce(
-                              (sum, p) => sum + (parseFloat(p.executedArea) || 0),
-                              0
-                            );
-                            const percent = totalArea > 0 ? Math.min(100, Math.round((executedArea / totalArea) * 100)) : 0;
-                            return (
-                              <div key={exec.id} className="p-2 rounded bg-muted/30 border text-[11px] space-y-1">
-                                <div className="flex items-center justify-between font-medium">
-                                  <span className="truncate max-w-[160px] font-semibold text-slate-800">{exec.serviceName}</span>
-                                  {getStatusBadge(exec.status)}
+                    <div className="grid grid-cols-2 gap-2 text-xs pt-1 border-t">
+                      <div>
+                        <span className="text-muted-foreground block text-[11px]">Serviço:</span>
+                        <span className="font-semibold text-slate-800">{execution.serviceName}</span>
+                      </div>
+                      <div>
+                        <span className="text-muted-foreground block text-[11px]">Data Prevista:</span>
+                        <span className="font-medium text-slate-800">{row.scheduledDate ? formatDate(row.scheduledDate) : "—"}</span>
+                      </div>
+                    </div>
+
+                    <div className="space-y-1 pt-1 border-t">
+                      <div className="flex justify-between text-xs">
+                        <span className="text-muted-foreground">Progresso do Talhão:</span>
+                        <span className="font-bold text-slate-900">{formatArea(executedArea)} / {formatArea(plotArea)} ({percent}%)</span>
+                      </div>
+                      <Progress value={percent} className="h-2 bg-muted" />
+                    </div>
+
+                    <div className="flex flex-wrap gap-1.5 pt-2 border-t justify-end">
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="h-8 px-2 text-xs text-indigo-600 hover:bg-indigo-50"
+                        onClick={() => openIncludeAnalysesModal(execution)}
+                      >
+                        <FlaskConical className="h-3.5 w-3.5 mr-1" />
+                        Análises{sentCount > 0 ? ` (${sentCount})` : ""}
+                      </Button>
+                      {!isCanceled && (
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          className="h-8 px-2.5 text-xs font-medium"
+                          onClick={() => openExecutionModal(execution, plotName, remainingArea)}
+                        >
+                          <Plus className="h-3.5 w-3.5 mr-1 text-emerald-600" />
+                          Apontar
+                        </Button>
+                      )}
+                      {!isCanceled && execution.status !== "Concluído" && (
+                        <Button
+                          size="sm"
+                          className="h-8 px-2.5 text-xs bg-emerald-600 hover:bg-emerald-700 text-white"
+                          onClick={() => openFinanceCompletionModal(execution)}
+                        >
+                          <DollarSign className="h-3.5 w-3.5 mr-1" />
+                          Concluir
+                        </Button>
+                      )}
+                    </div>
+                  </Card>
+                );
+              })
+            )}
+          </div>
+
+          {/* Tabela Principal Desktop por Área / Talhão */}
+          <Card className="hidden md:block">
+            <CardContent className="p-0">
+              <div className="overflow-x-auto">
+                <Table className="w-full text-xs">
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead className="px-2.5 min-w-[170px]">Cliente / Fazenda</TableHead>
+                      <TableHead className="px-2.5 min-w-[160px]">Talhão / Área</TableHead>
+                      <TableHead className="px-2.5 min-w-[150px]">Serviço</TableHead>
+                      <TableHead className="px-2.5 min-w-[160px]">Execução / Progresso</TableHead>
+                      <TableHead className="px-2.5">Data</TableHead>
+                      <TableHead className="px-2.5">Equipe / Equip.</TableHead>
+                      <TableHead className="px-2.5">Status</TableHead>
+                      <TableHead className="px-2.5 text-right">Ações</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {plotRows.length === 0 ? (
+                      <TableRow>
+                        <TableCell colSpan={8} className="text-center py-12 text-muted-foreground">
+                          <div className="flex flex-col items-center justify-center space-y-2">
+                            <MapPin className="h-8 w-8 text-muted-foreground/40" />
+                            <p className="text-sm font-medium text-slate-700">Nenhum talhão ou área encontrado</p>
+                            <p className="text-xs text-muted-foreground">Tente limpar os filtros para visualizar os talhões cadastrados.</p>
+                          </div>
+                        </TableCell>
+                      </TableRow>
+                    ) : (
+                      plotRows.map((row) => {
+                        const { execution, plotName, plotArea, executedArea, remainingArea, percent, status } = row;
+                        const isCanceled = execution.status === "Cancelado";
+                        const sentCount = analysesCountByOrderId[execution.orderId || execution.id] || 0;
+
+                        return (
+                          <TableRow key={row.rowId} className="hover:bg-muted/40">
+                            {/* Cliente / Fazenda */}
+                            <TableCell className="px-2.5 py-3 min-w-[170px]">
+                              <div className="font-semibold text-foreground text-xs sm:text-sm leading-snug">{execution.clientName}</div>
+                              <div className="text-xs text-muted-foreground leading-snug mt-0.5">{execution.farmName}</div>
+                              {execution.city && execution.city !== "-" && (
+                                <div className="text-[11px] text-muted-foreground/80 mt-0.5">
+                                  {execution.city} / {execution.state || "PR"}
                                 </div>
-                                <div className="flex justify-between text-muted-foreground text-[10px]">
-                                  <span>Progresso: {percent}%</span>
-                                  <span>{formatArea(executedArea)} / {formatArea(totalArea)}</span>
+                              )}
+                            </TableCell>
+
+                            {/* Talhão / Área */}
+                            <TableCell className="px-2.5 py-3 min-w-[160px]">
+                              <div className="flex items-center gap-1.5 font-bold text-xs text-slate-900">
+                                <MapPin className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
+                                <span>{plotName}</span>
+                              </div>
+                              <div className="mt-1">
+                                <Badge variant="outline" className="text-[11px] font-semibold bg-emerald-50 text-emerald-800 border-emerald-200">
+                                  📐 {formatArea(plotArea)}
+                                </Badge>
+                              </div>
+                            </TableCell>
+
+                            {/* Serviço */}
+                            <TableCell className="px-2.5 py-3 font-medium text-xs max-w-[150px]">
+                              <div className="font-semibold text-slate-800">{formatServiceName(execution.serviceName)}</div>
+                            </TableCell>
+
+                            {/* Execução / Progresso */}
+                            <TableCell className="px-2.5 py-3 min-w-[160px]">
+                              <div className="space-y-1">
+                                <div className="flex justify-between text-[11px] font-medium gap-1">
+                                  <span className="whitespace-nowrap font-semibold">{formatArea(executedArea)} / {formatArea(plotArea)}</span>
+                                  <span className="font-bold text-primary">{percent}%</span>
                                 </div>
-                                <Progress value={percent} className="h-1 bg-muted" />
-                                <div className="flex justify-end gap-1 pt-1">
+                                <div className="w-full bg-slate-100 rounded-full h-1.5 overflow-hidden border border-slate-200/60">
+                                  <div
+                                    className={cn(
+                                      "h-1.5 rounded-full transition-all",
+                                      percent >= 100 ? "bg-emerald-600" : percent > 0 ? "bg-blue-600" : "bg-muted-foreground/30"
+                                    )}
+                                    style={{ width: `${percent}%` }}
+                                  />
+                                </div>
+                                <div className="text-[10px] text-muted-foreground">
+                                  Saldo: <strong>{formatArea(remainingArea)}</strong>
+                                </div>
+                              </div>
+                            </TableCell>
+
+                            {/* Data */}
+                            <TableCell className="px-2.5 py-3 whitespace-nowrap text-xs">
+                              {row.scheduledDate ? formatDate(row.scheduledDate) : "—"}
+                            </TableCell>
+
+                            {/* Equipe / Equipamento */}
+                            <TableCell className="px-2.5 py-3 max-w-[140px]">
+                              <div className="space-y-1">
+                                {execution.collaborators.length > 0 && (
+                                  <div className="text-[11px] truncate" title={execution.collaborators.join(', ')}>
+                                    👤 {execution.collaborators.join(', ')}
+                                  </div>
+                                )}
+                                {execution.equipmentNames.length > 0 && (
+                                  <div className="text-[10px] text-muted-foreground truncate" title={execution.equipmentNames.join(', ')}>
+                                    🚜 {execution.equipmentNames.join(', ')}
+                                  </div>
+                                )}
+                              </div>
+                            </TableCell>
+
+                            {/* Status */}
+                            <TableCell className="px-2.5 py-3 whitespace-nowrap">
+                              <Badge
+                                variant="outline"
+                                className={`text-[10px] font-medium border ${getStatusBadge(status)}`}
+                              >
+                                {status}
+                              </Badge>
+                            </TableCell>
+
+                            {/* Ações */}
+                            <TableCell className="px-2.5 py-3 text-right whitespace-nowrap">
+                              <div className="flex items-center justify-end gap-1">
+                                <Button
+                                  variant="outline"
+                                  size="sm"
+                                  className={cn(
+                                    "h-7 px-2 text-xs border-indigo-200",
+                                    sentCount > 0
+                                      ? "text-indigo-700 bg-indigo-50/80 hover:bg-indigo-100 font-semibold border-indigo-300"
+                                      : "text-indigo-600 hover:text-indigo-700 hover:bg-indigo-50"
+                                  )}
+                                  onClick={() => openIncludeAnalysesModal(execution)}
+                                  title={sentCount > 0 ? `${sentCount} amostras enviadas` : "Análises"}
+                                >
+                                  <FlaskConical className="h-3.5 w-3.5" />
+                                </Button>
+
+                                {!isCanceled && (
                                   <Button
                                     variant="outline"
                                     size="sm"
-                                    className="h-6 px-1.5 text-[10px]"
-                                    onClick={() => openScheduleModal(exec)}
+                                    className="h-7 px-2 text-xs font-medium"
+                                    onClick={() => openExecutionModal(execution, plotName, remainingArea)}
+                                    title={`Apontar execução em ${plotName}`}
                                   >
-                                    <Calendar className="h-2.5 w-2.5 mr-0.5 text-purple-600" />
-                                    Agendar
+                                    <Plus className="h-3.5 w-3.5 mr-1 text-emerald-600" />
+                                    Apontar
                                   </Button>
-                                  {exec.status !== "Concluído" && exec.status !== "Cancelado" && (
-                                    <Button
-                                      size="sm"
-                                      className="h-6 px-1.5 text-[10px] bg-emerald-600 hover:bg-emerald-700 text-white"
-                                      onClick={() => openExecutionModal(exec)}
-                                    >
-                                      <Plus className="h-2.5 w-2.5 mr-0.5" />
-                                      Apontar
-                                    </Button>
-                                  )}
-                                </div>
+                                )}
+
+                                {!isCanceled && execution.status !== "Concluído" && (
+                                  <Button
+                                    size="sm"
+                                    className="h-7 px-2 text-xs bg-emerald-600 hover:bg-emerald-700 text-white"
+                                    onClick={() => openFinanceCompletionModal(execution)}
+                                    title="Concluir serviço"
+                                  >
+                                    <DollarSign className="h-3.5 w-3.5 mr-1" />
+                                    Concluir
+                                  </Button>
+                                )}
                               </div>
-                            );
-                          })}
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              </Card>
-            ))
-          )}
-        </div>
+                            </TableCell>
+                          </TableRow>
+                        );
+                      })
+                    )}
+                  </TableBody>
+                </Table>
+              </div>
+            </CardContent>
+          </Card>
+        </>
       )}
 
       {/* VISÃO POR PEDIDO / ATIVIDADE (Padrão) */}
@@ -2535,37 +2800,31 @@ export const SchedulePage = () => {
           <thead>
             <tr className="border-b border-gray-400 bg-gray-100">
               <th className="py-1.5 px-2">Cliente / Fazenda</th>
-              <th className="py-1.5 px-2">Serviço / Talhão</th>
-              <th className="py-1.5 px-2">Área Total</th>
+              <th className="py-1.5 px-2">Talhão / Serviço</th>
+              <th className="py-1.5 px-2">Área do Talhão</th>
               <th className="py-1.5 px-2">Executado</th>
               <th className="py-1.5 px-2">Próx. Data</th>
               <th className="py-1.5 px-2">Status</th>
             </tr>
           </thead>
           <tbody>
-            {filteredExecutions.map((exec) => {
-              const totalArea = parseFloat(exec.area) || 0;
-              const executedArea = (exec.partialExecutions || []).reduce(
-                (sum, p) => sum + (parseFloat(p.executedArea) || 0),
-                0
-              );
-              const percent = totalArea > 0 ? Math.min(100, Math.round((executedArea / totalArea) * 100)) : 0;
-              const nextSchedule = (exec.schedules || []).find((s) => s.status !== "Cancelado");
+            {plotRows.map((row) => {
+              const { execution, plotName, plotArea, executedArea, percent, status } = row;
 
               return (
-                <tr key={exec.id} className="border-b border-gray-200">
+                <tr key={row.rowId} className="border-b border-gray-200">
                   <td className="py-1 px-2 font-medium">
-                    {exec.clientName}
-                    <div className="text-[10px] text-gray-500">{exec.farmName}</div>
+                    {execution.clientName}
+                    <div className="text-[10px] text-gray-500">{execution.farmName}</div>
                   </td>
                   <td className="py-1 px-2">
-                    {exec.serviceName}
-                    {exec.plotName && <span className="text-[10px] text-gray-500"> • Talhão: {exec.plotName}</span>}
+                    <span className="font-semibold text-gray-900">📍 {plotName}</span>
+                    <div className="text-[10px] text-gray-500">{execution.serviceName}</div>
                   </td>
-                  <td className="py-1 px-2">{formatArea(totalArea)}</td>
+                  <td className="py-1 px-2 font-semibold">{formatArea(plotArea)}</td>
                   <td className="py-1 px-2">{percent}% ({formatArea(executedArea)})</td>
-                  <td className="py-1 px-2">{nextSchedule?.scheduledDate ? formatDate(nextSchedule.scheduledDate) : "—"}</td>
-                  <td className="py-1 px-2">{exec.status}</td>
+                  <td className="py-1 px-2">{row.scheduledDate ? formatDate(row.scheduledDate) : "—"}</td>
+                  <td className="py-1 px-2">{status}</td>
                 </tr>
               );
             })}
