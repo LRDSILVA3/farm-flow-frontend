@@ -41,6 +41,10 @@ import {
   ChevronDown,
   ShieldCheck,
   Layers,
+  Printer,
+  ArrowUpDown,
+  MapPin,
+  Grid,
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { api } from "@/services/api";
@@ -48,6 +52,8 @@ import { SoilSamplingService } from "@/services/SoilSamplingService";
 import { useCostVariables } from "@/hooks/useCostVariables";
 import { cn, getLocalDateISO } from "@/lib/utils";
 import { MultiStatusFilter } from "@/components/ui/multi-status-filter";
+import { useAreaUnit } from "@/hooks/useAreaUnit";
+import { AreaUnitToggle } from "@/components/ui/area-unit-toggle";
 
 interface CollaboratorOption {
   id: string;
@@ -234,6 +240,20 @@ export const SchedulePage = () => {
   const [filterStatus, setFilterStatus] = useState<string[]>([]);
   const [showMoreFilters, setShowMoreFilters] = useState(false);
 
+  // Unidade de Área ha / alq (Ponto 3)
+  const { unit, setUnit, formatArea, convertArea } = useAreaUnit('schedule');
+
+  // Ordenação (Ponto 4)
+  const [sortBy, setSortBy] = useState<"date_asc" | "date_desc" | "client_asc" | "area_desc" | "area_asc" | "progress">("date_asc");
+
+  // Visualização por Pedido vs por Talhão (Ponto 5)
+  const [viewMode, setViewMode] = useState<"orders" | "plots">("orders");
+
+  // Filtros de Data Personalizados De / Até (Ponto 7 & 9)
+  const [dateTypeFilter, setDateTypeFilter] = useState<"schedule" | "execution" | "order">("schedule");
+  const [dateFrom, setDateFrom] = useState("");
+  const [dateTo, setDateTo] = useState("");
+
   const activeSecondaryCount = useMemo(() => {
     let count = 0;
     if (filterClient !== "all") count++;
@@ -251,9 +271,11 @@ export const SchedulePage = () => {
       searchTerm.trim() !== "" ||
       filterStatus.length > 0 ||
       filterService !== "all" ||
+      dateFrom !== "" ||
+      dateTo !== "" ||
       activeSecondaryCount > 0
     );
-  }, [searchTerm, filterStatus, filterService, activeSecondaryCount]);
+  }, [searchTerm, filterStatus, filterService, dateFrom, dateTo, activeSecondaryCount]);
 
   const [collaboratorsList, setCollaboratorsList] = useState<CollaboratorOption[]>([]);
   const [equipmentList, setEquipmentList] = useState<EquipmentOption[]>([]);
@@ -487,9 +509,9 @@ export const SchedulePage = () => {
     return Array.from(names).sort();
   }, [executions]);
 
-  // Filtragem combinada
+  // Filtragem e Ordenação combinadas (Pontos 4, 7 e 9)
   const filteredExecutions = useMemo(() => {
-    return executions.filter(e => {
+    const list = executions.filter(e => {
       if (searchTerm) {
         const q = searchTerm.toLowerCase();
         const matchesQuery =
@@ -517,9 +539,149 @@ export const SchedulePage = () => {
       if (filterCollaborator !== "all" && !e.collaborators.includes(filterCollaborator)) return false;
       if (filterEquipment !== "all" && !e.equipmentNames.includes(filterEquipment)) return false;
 
+      // Filtro de Data De / Até (Pontos 7 & 9)
+      if (dateFrom || dateTo) {
+        let hasMatchingDate = false;
+        if (dateTypeFilter === 'schedule') {
+          const schedules = Array.isArray(e.schedules) ? e.schedules : [];
+          hasMatchingDate = schedules.some((s: any) => {
+            const raw = s.scheduledDate || s.date || '';
+            const d = raw.split('T')[0];
+            if (!d) return false;
+            if (dateFrom && d < dateFrom) return false;
+            if (dateTo && d > dateTo) return false;
+            return true;
+          });
+        } else if (dateTypeFilter === 'execution') {
+          const execs = Array.isArray(e.partialExecutions) ? e.partialExecutions : [];
+          hasMatchingDate = execs.some((p: any) => {
+            const raw = p.date || '';
+            const d = raw.split('T')[0];
+            if (!d) return false;
+            if (dateFrom && d < dateFrom) return false;
+            if (dateTo && d > dateTo) return false;
+            return true;
+          });
+        } else if (dateTypeFilter === 'order') {
+          const raw = (e as any).createdAt || (e as any).date || '';
+          const d = raw.split('T')[0];
+          if (d) {
+            hasMatchingDate = (!dateFrom || d >= dateFrom) && (!dateTo || d <= dateTo);
+          }
+        }
+        if (!hasMatchingDate) return false;
+      }
+
       return true;
     });
-  }, [executions, searchTerm, filterClient, filterFarm, filterService, filterResponsible, filterCollaborator, filterEquipment, filterState, filterCity, filterStatus]);
+
+    // Ordenação (Ponto 4)
+    return list.sort((a, b) => {
+      if (sortBy === 'client_asc') {
+        return a.clientName.localeCompare(b.clientName);
+      }
+      if (sortBy === 'area_desc') {
+        return (parseFloat(b.area) || 0) - (parseFloat(a.area) || 0);
+      }
+      if (sortBy === 'area_asc') {
+        return (parseFloat(a.area) || 0) - (parseFloat(b.area) || 0);
+      }
+      if (sortBy === 'progress') {
+        const getPercent = (item: Execution) => {
+          const tArea = parseFloat(item.area) || 0;
+          const exArea = (item.partialExecutions || []).reduce((s, p) => s + (parseFloat(p.executedArea) || 0), 0);
+          return tArea > 0 ? (exArea / tArea) * 100 : 0;
+        };
+        return getPercent(b) - getPercent(a);
+      }
+
+      const getFirstDate = (item: Execution) => {
+        const scheds = (item.schedules || []).map((s: any) => s.scheduledDate || s.date).filter(Boolean).sort();
+        return scheds[0] || '9999-99-99';
+      };
+      const dateA = getFirstDate(a);
+      const dateB = getFirstDate(b);
+      if (sortBy === 'date_desc') {
+        return dateB.localeCompare(dateA);
+      }
+      return dateA.localeCompare(dateB);
+    });
+  }, [executions, searchTerm, filterClient, filterFarm, filterService, filterResponsible, filterCollaborator, filterEquipment, filterState, filterCity, filterStatus, dateFrom, dateTo, dateTypeFilter, sortBy]);
+
+  // Indicativos Consolidados de Área e Operação (Ponto 8)
+  const areaMetrics = useMemo(() => {
+    let totalPlanned = 0;
+    let totalExecuted = 0;
+    let totalVisits = 0;
+
+    filteredExecutions.forEach((e) => {
+      const areaNum = parseFloat(e.area) || 0;
+      totalPlanned += areaNum;
+      const exNum = (e.partialExecutions || []).reduce(
+        (sum, p) => sum + (parseFloat(p.executedArea) || 0),
+        0
+      );
+      totalExecuted += exNum;
+      totalVisits += (e.schedules || []).length;
+    });
+
+    const remaining = Math.max(0, totalPlanned - totalExecuted);
+    const progress = totalPlanned > 0 ? Math.min(100, Math.round((totalExecuted / totalPlanned) * 100)) : 0;
+
+    return {
+      totalPlanned,
+      totalExecuted,
+      remaining,
+      totalVisits,
+      progress,
+    };
+  }, [filteredExecutions]);
+
+  // Visualização por Área / Talhão agrupada (Ponto 5)
+  const plotGroupedData = useMemo(() => {
+    const farmMap: Record<string, {
+      farmName: string;
+      clientName: string;
+      plots: Record<string, {
+        plotId: string;
+        plotName: string;
+        plotArea: number;
+        executions: Execution[];
+      }>;
+    }> = {};
+
+    filteredExecutions.forEach((exec) => {
+      const farmKey = exec.farmName || "Fazenda Geral";
+      if (!farmMap[farmKey]) {
+        farmMap[farmKey] = {
+          farmName: farmKey,
+          clientName: exec.clientName,
+          plots: {},
+        };
+      }
+
+      const execPlots = Array.isArray(exec.plots) && exec.plots.length > 0
+        ? exec.plots
+        : [{ id: "geral", name: "Área Consolidada / Geral", area: exec.area }];
+
+      execPlots.forEach((p: any) => {
+        const plotName = p.name || "Talhão Geral";
+        if (!farmMap[farmKey].plots[plotName]) {
+          farmMap[farmKey].plots[plotName] = {
+            plotId: p.id || plotName,
+            plotName,
+            plotArea: parseFloat(p.area) || parseFloat(exec.area) || 0,
+            executions: [],
+          };
+        }
+        if (!farmMap[farmKey].plots[plotName].executions.some(e => e.id === exec.id)) {
+          farmMap[farmKey].plots[plotName].executions.push(exec);
+        }
+      });
+    });
+
+    return Object.values(farmMap);
+  }, [filteredExecutions]);
 
   // Identifica se o serviço selecionado é uma aplicação que envolve produtos (ATV, Pulverização, Insumos)
   const isSelectedApplicationService = useMemo(() => {
@@ -1456,7 +1618,8 @@ export const SchedulePage = () => {
 
   return (
     <div className="space-y-6">
-      {/* Cabeçalho */}
+      <div className="space-y-6 print:hidden">
+        {/* Cabeçalho */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-foreground">Agenda de Serviços Agrícolas</h1>
@@ -1464,6 +1627,106 @@ export const SchedulePage = () => {
             Acompanhe o agendamento, progresso de execução por operador e fechamento financeiro
           </p>
         </div>
+
+        <div className="flex items-center gap-2 flex-wrap">
+          {/* Alternador de Unidade ha / alq (Ponto 3) */}
+          <AreaUnitToggle unit={unit} onChange={setUnit} />
+
+          {/* Alternador de Modo de Visualização (Ponto 5) */}
+          <div className="inline-flex items-center rounded-md border border-input bg-muted/40 p-0.5 text-xs">
+            <button
+              type="button"
+              onClick={() => setViewMode("orders")}
+              className={cn(
+                "px-2.5 py-1 text-xs font-medium rounded transition-all flex items-center gap-1.5",
+                viewMode === "orders"
+                  ? "bg-white text-emerald-800 shadow-sm font-bold border border-emerald-200"
+                  : "text-muted-foreground hover:text-foreground"
+              )}
+            >
+              <Grid className="w-3.5 h-3.5" />
+              Por Pedido
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode("plots")}
+              className={cn(
+                "px-2.5 py-1 text-xs font-medium rounded transition-all flex items-center gap-1.5",
+                viewMode === "plots"
+                  ? "bg-white text-emerald-800 shadow-sm font-bold border border-emerald-200"
+                  : "text-muted-foreground hover:text-foreground"
+              )}
+            >
+              <MapPin className="w-3.5 h-3.5" />
+              Por Talhão / Área
+            </button>
+          </div>
+
+          {/* Botão Imprimir Agenda (Ponto 6) */}
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => window.print()}
+            className="h-8 gap-1.5 text-xs border-slate-300 hover:bg-slate-50"
+            title="Imprimir relatório da Agenda"
+          >
+            <Printer className="w-3.5 h-3.5" />
+            <span>Imprimir</span>
+          </Button>
+        </div>
+      </div>
+
+      {/* Indicativos de Área da Agenda (Ponto 8) */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <Card className="p-3 bg-card border shadow-sm space-y-1">
+          <div className="flex items-center justify-between text-xs text-muted-foreground">
+            <span className="font-medium">Área Total Prevista</span>
+            <span className="text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded text-[10px] font-bold">Contratada</span>
+          </div>
+          <div className="text-xl font-bold text-foreground">
+            {formatArea(areaMetrics.totalPlanned)}
+          </div>
+          <div className="text-[11px] text-muted-foreground">
+            {filteredExecutions.length} pedido(s) filtrado(s)
+          </div>
+        </Card>
+
+        <Card className="p-3 bg-card border shadow-sm space-y-1">
+          <div className="flex items-center justify-between text-xs text-muted-foreground">
+            <span className="font-medium">Área Executada</span>
+            <span className="text-blue-700 bg-blue-50 px-1.5 py-0.5 rounded text-[10px] font-bold">{areaMetrics.progress}%</span>
+          </div>
+          <div className="text-xl font-bold text-blue-700">
+            {formatArea(areaMetrics.totalExecuted)}
+          </div>
+          <Progress value={areaMetrics.progress} className="h-1.5 bg-blue-100" />
+        </Card>
+
+        <Card className="p-3 bg-card border shadow-sm space-y-1">
+          <div className="flex items-center justify-between text-xs text-muted-foreground">
+            <span className="font-medium">Saldo a Executar</span>
+            <span className="text-amber-700 bg-amber-50 px-1.5 py-0.5 rounded text-[10px] font-bold">Pendente</span>
+          </div>
+          <div className="text-xl font-bold text-amber-700">
+            {formatArea(areaMetrics.remaining)}
+          </div>
+          <div className="text-[11px] text-muted-foreground">
+            Restante para conclusão total
+          </div>
+        </Card>
+
+        <Card className="p-3 bg-card border shadow-sm space-y-1">
+          <div className="flex items-center justify-between text-xs text-muted-foreground">
+            <span className="font-medium">Visitas Agendadas</span>
+            <span className="text-purple-700 bg-purple-50 px-1.5 py-0.5 rounded text-[10px] font-bold">Agenda</span>
+          </div>
+          <div className="text-xl font-bold text-purple-700">
+            {areaMetrics.totalVisits} visitas
+          </div>
+          <div className="text-[11px] text-muted-foreground">
+            Nos serviços filtrados
+          </div>
+        </Card>
       </div>
 
       {/* Painel de Filtros com Acordeon Discreto */}
@@ -1471,7 +1734,7 @@ export const SchedulePage = () => {
         {/* Barra Principal (sempre visível) */}
         <div className="flex flex-col sm:flex-row flex-wrap items-center gap-2">
           {/* Busca Geral */}
-          <div className="relative flex-1 min-w-[220px] w-full sm:w-auto">
+          <div className="relative flex-1 min-w-[200px] w-full sm:w-auto">
             <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
             <Input
               placeholder="Buscar cliente, fazenda, cidade..."
@@ -1482,7 +1745,7 @@ export const SchedulePage = () => {
           </div>
 
           {/* Status Multi-Seleção */}
-          <div className="w-full sm:w-44">
+          <div className="w-full sm:w-40">
             <MultiStatusFilter
               placeholder="Status"
               options={[
@@ -1499,7 +1762,7 @@ export const SchedulePage = () => {
           </div>
 
           {/* Serviço */}
-          <div className="w-full sm:w-44">
+          <div className="w-full sm:w-40">
             <Select value={filterService} onValueChange={setFilterService}>
               <SelectTrigger className="text-xs bg-background h-9">
                 <SelectValue placeholder="Todos os serviços" />
@@ -1511,10 +1774,27 @@ export const SchedulePage = () => {
             </Select>
           </div>
 
+          {/* Ordenação (Ponto 4) */}
+          <div className="w-full sm:w-44">
+            <Select value={sortBy} onValueChange={(val: any) => setSortBy(val)}>
+              <SelectTrigger className="text-xs bg-background h-9">
+                <SelectValue placeholder="Ordenar por" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="date_asc">📅 Data (Próximas primeiro)</SelectItem>
+                <SelectItem value="date_desc">📅 Data (Mais distantes)</SelectItem>
+                <SelectItem value="client_asc">👤 Cliente (A - Z)</SelectItem>
+                <SelectItem value="area_desc">📐 Maior Área</SelectItem>
+                <SelectItem value="area_asc">📐 Menor Área</SelectItem>
+                <SelectItem value="progress">⚡ Maior Progresso (%)</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+
           {/* Botão Acordeon Mais Filtros */}
           <Button
             type="button"
-            variant={showMoreFilters || activeSecondaryCount > 0 ? "secondary" : "outline"}
+            variant={showMoreFilters || activeSecondaryCount > 0 || dateFrom !== "" || dateTo !== "" ? "secondary" : "outline"}
             size="sm"
             onClick={() => setShowMoreFilters(prev => !prev)}
             className="h-9 text-xs gap-1.5 shrink-0"
@@ -1546,6 +1826,8 @@ export const SchedulePage = () => {
                 setFilterState("all");
                 setFilterCity("all");
                 setFilterStatus([]);
+                setDateFrom("");
+                setDateTo("");
               }}
               className="h-9 text-xs gap-1 text-muted-foreground hover:text-foreground shrink-0"
             >
@@ -1558,6 +1840,40 @@ export const SchedulePage = () => {
         {/* Acordeon Discreto: Filtros Secundários */}
         {showMoreFilters && (
           <div className="pt-3 mt-3 border-t border-border/60 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
+            {/* Filtro de Datas Personalizado (Pontos 7 & 9) */}
+            <div className="sm:col-span-2">
+              <Label className="text-xs font-semibold flex items-center justify-between mb-1">
+                <span>Período por Data:</span>
+                <span className="text-[10px] font-normal text-muted-foreground">De / Até</span>
+              </Label>
+              <div className="grid grid-cols-3 gap-2">
+                <Select value={dateTypeFilter} onValueChange={(val: any) => setDateTypeFilter(val)}>
+                  <SelectTrigger className="text-xs bg-background h-9">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="schedule">Data Agendada</SelectItem>
+                    <SelectItem value="execution">Data Executada</SelectItem>
+                    <SelectItem value="order">Data do Pedido</SelectItem>
+                  </SelectContent>
+                </Select>
+                <Input
+                  type="date"
+                  value={dateFrom}
+                  onChange={(e) => setDateFrom(e.target.value)}
+                  className="text-xs bg-background h-9 px-2"
+                  title="Data Inicial"
+                />
+                <Input
+                  type="date"
+                  value={dateTo}
+                  onChange={(e) => setDateTo(e.target.value)}
+                  className="text-xs bg-background h-9 px-2"
+                  title="Data Final"
+                />
+              </div>
+            </div>
+
             <div>
               <Label className="text-xs font-semibold">Cliente</Label>
               <Select value={filterClient} onValueChange={setFilterClient}>
@@ -1639,8 +1955,110 @@ export const SchedulePage = () => {
         )}
       </Card>
 
-      {/* Visão Mobile em Cards */}
-      <div className="space-y-3 md:hidden">
+      {/* VISÃO POR ÁREA / TALHÃO (Ponto 5) */}
+      {viewMode === "plots" && (
+        <div className="space-y-4">
+          {plotGroupedData.length === 0 ? (
+            <Card className="p-10 text-center text-muted-foreground text-sm">
+              <div className="flex flex-col items-center justify-center space-y-2">
+                <MapPin className="h-8 w-8 text-muted-foreground/40" />
+                <p className="text-sm font-medium text-slate-700">Nenhum talhão ou área encontrado</p>
+                <p className="text-xs text-muted-foreground">Tente limpar os filtros para visualizar os talhões cadastrados.</p>
+              </div>
+            </Card>
+          ) : (
+            plotGroupedData.map((farmGroup, fIdx) => (
+              <Card key={fIdx} className="overflow-hidden border shadow-sm">
+                <div className="p-3 bg-muted/40 border-b flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <span className="text-lg">🏡</span>
+                    <div>
+                      <h3 className="font-bold text-sm text-foreground">{farmGroup.farmName}</h3>
+                      <span className="text-xs text-muted-foreground">Produtor: {farmGroup.clientName}</span>
+                    </div>
+                  </div>
+                  <Badge variant="outline" className="text-xs bg-white font-medium">
+                    {Object.keys(farmGroup.plots).length} {Object.keys(farmGroup.plots).length === 1 ? 'talhão' : 'talhões'}
+                  </Badge>
+                </div>
+
+                <div className="p-3 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+                  {Object.values(farmGroup.plots).map((plot) => {
+                    const plotExecutions = plot.executions;
+                    return (
+                      <div key={plot.plotId} className="border rounded-lg p-3 bg-card space-y-2.5">
+                        <div className="flex items-center justify-between">
+                          <div className="flex items-center gap-1.5 font-semibold text-xs text-slate-800">
+                            <MapPin className="h-3.5 w-3.5 text-emerald-600" />
+                            <span>{plot.plotName}</span>
+                          </div>
+                          <Badge variant="outline" className="text-[11px] font-bold bg-slate-50 text-slate-700">
+                            {formatArea(plot.plotArea)}
+                          </Badge>
+                        </div>
+
+                        <div className="space-y-1.5 text-xs pt-1 border-t">
+                          <span className="text-[11px] font-medium text-muted-foreground block">
+                            Atividades vinculadas ({plotExecutions.length}):
+                          </span>
+                          {plotExecutions.map((exec) => {
+                            const totalArea = parseFloat(exec.area) || 0;
+                            const executedArea = (exec.partialExecutions || []).reduce(
+                              (sum, p) => sum + (parseFloat(p.executedArea) || 0),
+                              0
+                            );
+                            const percent = totalArea > 0 ? Math.min(100, Math.round((executedArea / totalArea) * 100)) : 0;
+                            return (
+                              <div key={exec.id} className="p-2 rounded bg-muted/30 border text-[11px] space-y-1">
+                                <div className="flex items-center justify-between font-medium">
+                                  <span className="truncate max-w-[160px] font-semibold text-slate-800">{exec.serviceName}</span>
+                                  {getStatusBadge(exec.status)}
+                                </div>
+                                <div className="flex justify-between text-muted-foreground text-[10px]">
+                                  <span>Progresso: {percent}%</span>
+                                  <span>{formatArea(executedArea)} / {formatArea(totalArea)}</span>
+                                </div>
+                                <Progress value={percent} className="h-1 bg-muted" />
+                                <div className="flex justify-end gap-1 pt-1">
+                                  <Button
+                                    variant="outline"
+                                    size="sm"
+                                    className="h-6 px-1.5 text-[10px]"
+                                    onClick={() => openScheduleModal(exec)}
+                                  >
+                                    <Calendar className="h-2.5 w-2.5 mr-0.5 text-purple-600" />
+                                    Agendar
+                                  </Button>
+                                  {exec.status !== "Concluído" && exec.status !== "Cancelado" && (
+                                    <Button
+                                      size="sm"
+                                      className="h-6 px-1.5 text-[10px] bg-emerald-600 hover:bg-emerald-700 text-white"
+                                      onClick={() => openExecutionModal(exec)}
+                                    >
+                                      <Plus className="h-2.5 w-2.5 mr-0.5" />
+                                      Apontar
+                                    </Button>
+                                  )}
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </Card>
+            ))
+          )}
+        </div>
+      )}
+
+      {/* VISÃO POR PEDIDO / ATIVIDADE (Padrão) */}
+      {viewMode === "orders" && (
+        <>
+          {/* Visão Mobile em Cards */}
+          <div className="space-y-3 md:hidden">
         {filteredExecutions.length === 0 ? (
           <Card className="p-10 text-center text-muted-foreground text-sm">
             <div className="flex flex-col items-center justify-center space-y-2">
@@ -2075,6 +2493,85 @@ export const SchedulePage = () => {
           </div>
         </CardContent>
       </Card>
+        </>
+      )}
+      </div>
+
+      {/* VISÃO DE IMPRESSÃO EXCLUSIVA (@media print - Ponto 6) */}
+      <div className="hidden print:block text-black p-4 space-y-4 bg-white">
+        <div className="border-b pb-3 flex justify-between items-center">
+          <div>
+            <h1 className="text-xl font-bold">Relatório Operacional de Agenda de Campo</h1>
+            <p className="text-xs text-gray-500">FarmFlow — Gestão Agronômica Integrada</p>
+          </div>
+          <div className="text-right text-xs text-gray-600">
+            <p>Data de Emissão: {new Date().toLocaleDateString('pt-BR')}</p>
+            <p>Total de Registros: {filteredExecutions.length}</p>
+          </div>
+        </div>
+
+        {/* Resumo de Área Impresso */}
+        <div className="grid grid-cols-4 gap-2 text-center text-xs border rounded p-2 bg-gray-50">
+          <div>
+            <span className="text-gray-500 block">Área Total Prevista:</span>
+            <strong>{formatArea(areaMetrics.totalPlanned)}</strong>
+          </div>
+          <div>
+            <span className="text-gray-500 block">Área Executada:</span>
+            <strong>{formatArea(areaMetrics.totalExecuted)} ({areaMetrics.progress}%)</strong>
+          </div>
+          <div>
+            <span className="text-gray-500 block">Saldo Restante:</span>
+            <strong>{formatArea(areaMetrics.remaining)}</strong>
+          </div>
+          <div>
+            <span className="text-gray-500 block">Total Visitas:</span>
+            <strong>{areaMetrics.totalVisits}</strong>
+          </div>
+        </div>
+
+        {/* Tabela Impressa */}
+        <table className="w-full text-left text-xs border-collapse">
+          <thead>
+            <tr className="border-b border-gray-400 bg-gray-100">
+              <th className="py-1.5 px-2">Cliente / Fazenda</th>
+              <th className="py-1.5 px-2">Serviço / Talhão</th>
+              <th className="py-1.5 px-2">Área Total</th>
+              <th className="py-1.5 px-2">Executado</th>
+              <th className="py-1.5 px-2">Próx. Data</th>
+              <th className="py-1.5 px-2">Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            {filteredExecutions.map((exec) => {
+              const totalArea = parseFloat(exec.area) || 0;
+              const executedArea = (exec.partialExecutions || []).reduce(
+                (sum, p) => sum + (parseFloat(p.executedArea) || 0),
+                0
+              );
+              const percent = totalArea > 0 ? Math.min(100, Math.round((executedArea / totalArea) * 100)) : 0;
+              const nextSchedule = (exec.schedules || []).find((s) => s.status !== "Cancelado");
+
+              return (
+                <tr key={exec.id} className="border-b border-gray-200">
+                  <td className="py-1 px-2 font-medium">
+                    {exec.clientName}
+                    <div className="text-[10px] text-gray-500">{exec.farmName}</div>
+                  </td>
+                  <td className="py-1 px-2">
+                    {exec.serviceName}
+                    {exec.plotName && <span className="text-[10px] text-gray-500"> • Talhão: {exec.plotName}</span>}
+                  </td>
+                  <td className="py-1 px-2">{formatArea(totalArea)}</td>
+                  <td className="py-1 px-2">{percent}% ({formatArea(executedArea)})</td>
+                  <td className="py-1 px-2">{nextSchedule?.scheduledDate ? formatDate(nextSchedule.scheduledDate) : "—"}</td>
+                  <td className="py-1 px-2">{exec.status}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
 
       {/* MODAL 1: REGISTRO DE EXECUÇÃO COM RATEIO POR OPERADOR/MÁQUINA */}
       <Dialog open={isExecutionModalOpen} onOpenChange={setIsExecutionModalOpen}>

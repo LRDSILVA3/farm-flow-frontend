@@ -8,7 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Pagination, PaginationContent, PaginationItem, PaginationLink, PaginationNext, PaginationPrevious } from "@/components/ui/pagination";
-import { Edit, Search, Plus, Trash2, Layers, CheckCircle2, Download, Tag, X, RefreshCw, FlaskConical } from "lucide-react";
+import { Edit, Search, Plus, Trash2, Layers, CheckCircle2, Download, Tag, X, RefreshCw, FlaskConical, Hash, Calendar, Filter } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { api } from "@/services/api";
 import { getLocalDateISO } from "@/lib/utils";
@@ -23,6 +23,8 @@ interface AnalysisExecution {
   executionId?: string;
   isPartialImport?: boolean;
   analysisName: string;
+  material: string;
+  labOsNumber?: string;
   collaborator: string;
   clientId: string;
   clientName: string;
@@ -65,10 +67,17 @@ const AnalisesPrincipalPage = () => {
   const [searchTerm, setSearchTerm] = useState("");
   const [collaboratorFilter, setCollaboratorFilter] = useState("");
   const [statusFilter, setStatusFilter] = useState<string[]>([]);
+  const [materialFilter, setMaterialFilter] = useState("");
+  const [typeFilter, setTypeFilter] = useState("");
+  const [dateFieldType, setDateFieldType] = useState<"sendDate" | "receiptDate" | "completionDate">("sendDate");
+  const [dateFrom, setDateFrom] = useState("");
+  const [dateTo, setDateTo] = useState("");
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [bulkStatus, setBulkStatus] = useState<AnalysisExecution["status"]>("Recebido");
   const [bulkDate, setBulkDate] = useState<string>(getLocalDateISO());
+  const [bulkLabOs, setBulkLabOs] = useState("");
   const [isBulkUpdating, setIsBulkUpdating] = useState(false);
+  const [isBulkUpdatingOs, setIsBulkUpdatingOs] = useState(false);
   const [analysesPage, setAnalysesPage] = useState(1);
   const [analysesPerPage, setAnalysesPerPage] = useState(10);
   const [showEditModal, setShowEditModal] = useState(false);
@@ -100,6 +109,8 @@ const AnalisesPrincipalPage = () => {
   const [editFormData, setEditFormData] = useState<AnalysisExecution>({
     id: "",
     analysisName: "",
+    material: "Solo",
+    labOsNumber: "",
     collaborator: "",
     clientId: "",
     clientName: "",
@@ -141,6 +152,8 @@ const AnalisesPrincipalPage = () => {
         executionId: (a.results && a.results.executionId) || undefined,
         isPartialImport: Boolean(a.results && a.results.isPartialImport),
         analysisName: a.type || a.analysis_name || "MACRO+S",
+        material: a.material || (a.results && a.results.material) || (/foliar/i.test(a.type || '') ? 'Foliar' : (/bioas|biol/i.test(a.type || '') ? 'Biológico' : (/f[ií]sic|textur|granulo/i.test(a.type || '') ? 'Físico' : 'Solo'))),
+        labOsNumber: a.lab_os_number || (a.results && a.results.labOsNumber) || (a.results && a.results.lab_os_number) || "",
         collaborator: (a.results && a.results.collaborator) || a.collaborator || "Laboratório Solo Forte",
         clientId: a.client_id || "",
         clientName: (a.results && a.results.clientName) || a.client_name || "Cliente Padrão",
@@ -151,8 +164,8 @@ const AnalisesPrincipalPage = () => {
         quantity: (a.results && a.results.quantity) || a.quantity || 1,
         status: a.status || "Pendente",
         sendDate: a.date || a.send_date || "",
-        receiptDate: (a.results && a.results.receiptDate) || a.receipt_date || "",
-        completionDate: (a.results && a.results.completionDate) || a.completion_date || "",
+        receiptDate: a.receipt_date || (a.results && a.results.receiptDate) || "",
+        completionDate: a.completion_date || (a.results && a.results.completionDate) || "",
         rawResults: a.results && typeof a.results === "object" ? a.results : {},
       }));
 
@@ -170,16 +183,54 @@ const AnalisesPrincipalPage = () => {
     }
   };
 
+  const availableAnalysisTypes = Array.from(
+    new Set([
+      ...STANDARD_ANALYSIS_TYPES.map((t) => t.code),
+      ...analyses.map((a) => a.analysisName).filter(Boolean),
+    ])
+  );
+
+  const getMaterialBadge = (material?: string) => {
+    switch ((material || "Solo").toLowerCase()) {
+      case "foliar":
+        return <Badge variant="outline" className="bg-emerald-50 text-emerald-800 border-emerald-300 text-[11px] font-medium">🌿 Foliar</Badge>;
+      case "biológico":
+      case "biologico":
+        return <Badge variant="outline" className="bg-teal-50 text-teal-800 border-teal-300 text-[11px] font-medium">🦠 Biológico</Badge>;
+      case "físico":
+      case "fisico":
+        return <Badge variant="outline" className="bg-amber-50 text-amber-800 border-amber-300 text-[11px] font-medium">🪨 Físico</Badge>;
+      default:
+        return <Badge variant="outline" className="bg-amber-100/70 text-amber-900 border-amber-300 text-[11px] font-medium">🌱 Solo</Badge>;
+    }
+  };
+
   const filteredAnalyses = analyses.filter(analysis => {
     const matchesSearch = 
       (analysis.collaborator || "").toLowerCase().includes(searchTerm.toLowerCase()) ||
       (analysis.clientName || "").toLowerCase().includes(searchTerm.toLowerCase()) ||
       (analysis.farmName || "").toLowerCase().includes(searchTerm.toLowerCase()) ||
+      (analysis.labOsNumber || "").toLowerCase().includes(searchTerm.toLowerCase()) ||
       (analysis.analysisName || "").toLowerCase().includes(searchTerm.toLowerCase());
     
     const matchesCollab = !collaboratorFilter || analysis.collaborator === collaboratorFilter;
     const matchesStatus = statusFilter.length === 0 || statusFilter.includes(analysis.status);
-    return matchesSearch && matchesCollab && matchesStatus;
+    const matchesMaterial = !materialFilter || analysis.material === materialFilter;
+    const matchesType = !typeFilter || analysis.analysisName === typeFilter;
+
+    let matchesDate = true;
+    if (dateFrom || dateTo) {
+      const targetDate = analysis[dateFieldType];
+      if (!targetDate) {
+        matchesDate = false;
+      } else {
+        const dStr = targetDate.split('T')[0];
+        if (dateFrom && dStr < dateFrom) matchesDate = false;
+        if (dateTo && dStr > dateTo) matchesDate = false;
+      }
+    }
+
+    return matchesSearch && matchesCollab && matchesStatus && matchesMaterial && matchesType && matchesDate;
   });
 
   const totalPages = Math.max(1, Math.ceil(filteredAnalyses.length / analysesPerPage));
@@ -287,11 +338,19 @@ const AnalisesPrincipalPage = () => {
         plot_id: editFormData.plotId || null,
         status: editFormData.status,
         date: editFormData.sendDate,
+        lab_os_number: editFormData.labOsNumber || null,
+        material: editFormData.material || "Solo",
+        receipt_date: editFormData.receiptDate || null,
+        completion_date: editFormData.completionDate || null,
         results: {
+          ...(editingAnalysis.rawResults || {}),
           collaborator: editFormData.collaborator,
           quantity: editFormData.quantity,
           clientName: editFormData.clientName,
           farmName: editFormData.farmName,
+          plotName: editFormData.plotName,
+          material: editFormData.material || "Solo",
+          labOsNumber: editFormData.labOsNumber || "",
           receiptDate: editFormData.receiptDate,
           completionDate: editFormData.completionDate
         }
@@ -325,43 +384,25 @@ const AnalisesPrincipalPage = () => {
 
   const handleBulkStatusUpdate = async () => {
     if (selectedIds.length === 0) return;
-    const targets = analyses.filter((a) => selectedIds.includes(a.id));
-    if (targets.length === 0) return;
-
     try {
       setIsBulkUpdating(true);
-      await Promise.all(
-        targets.map((item) => {
-          const nextSendDate =
-            bulkStatus === "Enviado" && bulkDate ? bulkDate : item.sendDate;
-          const nextReceiptDate =
-            bulkStatus === "Recebido" && bulkDate ? bulkDate : item.receiptDate;
-          const nextCompletionDate =
-            bulkStatus === "Finalizado" && bulkDate ? bulkDate : item.completionDate;
+      const payload: any = {
+        ids: selectedIds,
+        status: bulkStatus,
+      };
+      if (bulkStatus === "Enviado" && bulkDate) {
+        payload.date = bulkDate;
+      } else if (bulkStatus === "Recebido" && bulkDate) {
+        payload.receipt_date = bulkDate;
+      } else if (bulkStatus === "Finalizado" && bulkDate) {
+        payload.completion_date = bulkDate;
+      }
 
-          return api.put(`/analyses/${item.id}`, {
-            type: item.analysisName,
-            farm_id: item.farmId || null,
-            plot_id: item.plotId || null,
-            status: bulkStatus,
-            date: nextSendDate || null,
-            results: {
-              ...(item.rawResults || {}),
-              collaborator: item.collaborator,
-              quantity: item.quantity,
-              clientName: item.clientName,
-              farmName: item.farmName,
-              plotName: item.plotName,
-              receiptDate: nextReceiptDate,
-              completionDate: nextCompletionDate,
-            },
-          });
-        })
-      );
+      await api.put('/analyses/bulk/batch-update', payload);
 
       toast({
         title: "Status atualizado em lote!",
-        description: `${targets.length} análise(s) atualizada(s) para "${bulkStatus}".`,
+        description: `${selectedIds.length} análise(s) atualizada(s) para "${bulkStatus}".`,
       });
       setSelectedIds([]);
       await fetchData();
@@ -374,6 +415,36 @@ const AnalisesPrincipalPage = () => {
       });
     } finally {
       setIsBulkUpdating(false);
+    }
+  };
+
+  const handleBulkLabOsUpdate = async () => {
+    if (selectedIds.length === 0 || !bulkLabOs.trim()) {
+      toast({ title: "Informe o Nº da OS do laboratório", variant: "destructive" });
+      return;
+    }
+    try {
+      setIsBulkUpdatingOs(true);
+      await api.put('/analyses/bulk/batch-update', {
+        ids: selectedIds,
+        lab_os_number: bulkLabOs.trim()
+      });
+      toast({
+        title: "Nº OS do laboratório atualizado!",
+        description: `OS "${bulkLabOs.trim()}" vinculada com sucesso a ${selectedIds.length} análise(s).`
+      });
+      setBulkLabOs("");
+      setSelectedIds([]);
+      await fetchData();
+      window.dispatchEvent(new CustomEvent("farmflow-analyses-updated"));
+    } catch (error: any) {
+      toast({
+        title: "Erro ao atualizar OS em lote",
+        description: error.message || "Falha ao atribuir OS.",
+        variant: "destructive"
+      });
+    } finally {
+      setIsBulkUpdatingOs(false);
     }
   };
 
@@ -440,54 +511,159 @@ const AnalisesPrincipalPage = () => {
 
       <Card>
         <CardHeader>
-          <CardTitle className="text-lg">Filtros e Busca</CardTitle>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-2">
-            <div className="relative">
-              <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
-              <Input
-                placeholder="Buscar por cliente, fazenda, análise ou laboratório..."
-                value={searchTerm}
-                onChange={(e) => { setSearchTerm(e.target.value); setAnalysesPage(1); }}
-                className="pl-9"
-              />
-            </div>
-            <div>
-              <Select value={collaboratorFilter || "all"} onValueChange={(val) => { setCollaboratorFilter(val === "all" ? "" : val); setAnalysesPage(1); }}>
-                <SelectTrigger>
-                  <SelectValue placeholder="Filtrar por Laboratório" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">Todos os Laboratórios</SelectItem>
-                  {collaboratorsConfig.map(c => (
-                    <SelectItem key={c.id} value={c.name}>{c.name}</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-            <div>
-              <MultiStatusFilter
-                placeholder="Filtrar por Status"
-                options={[
-                  { value: "Pendente", label: "Pendente" },
-                  { value: "Enviado", label: "Enviado" },
-                  { value: "Recebido", label: "Recebido" },
-                  { value: "Executando", label: "Executando" },
-                  { value: "Finalizado", label: "Finalizado" },
-                ]}
-                selected={statusFilter}
-                onChange={(val) => {
-                  setStatusFilter(val);
+          <div className="flex items-center justify-between">
+            <CardTitle className="text-lg flex items-center gap-2">
+              <Filter className="h-5 w-5 text-indigo-600" />
+              Filtros e Busca
+            </CardTitle>
+            {(searchTerm || collaboratorFilter || statusFilter.length > 0 || materialFilter || typeFilter || dateFrom || dateTo) && (
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => {
+                  setSearchTerm("");
+                  setCollaboratorFilter("");
+                  setStatusFilter([]);
+                  setMaterialFilter("");
+                  setTypeFilter("");
+                  setDateFrom("");
+                  setDateTo("");
                   setAnalysesPage(1);
                 }}
-                triggerClassName="h-10 text-sm"
-              />
+                className="text-xs text-rose-600 hover:text-rose-800 hover:bg-rose-50 h-8 gap-1"
+              >
+                <X className="h-3.5 w-3.5" />
+                Limpar Filtros
+              </Button>
+            )}
+          </div>
+
+          <div className="space-y-3 pt-2">
+            {/* Linha 1: Busca Geral, Laboratório e Status */}
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+              <div className="relative">
+                <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
+                <Input
+                  placeholder="Buscar por cliente, fazenda, análise, OS..."
+                  value={searchTerm}
+                  onChange={(e) => { setSearchTerm(e.target.value); setAnalysesPage(1); }}
+                  className="pl-9 h-9 text-xs"
+                />
+              </div>
+
+              <div>
+                <Select value={collaboratorFilter || "all"} onValueChange={(val) => { setCollaboratorFilter(val === "all" ? "" : val); setAnalysesPage(1); }}>
+                  <SelectTrigger className="h-9 text-xs">
+                    <SelectValue placeholder="Filtrar por Laboratório" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">Todos os Laboratórios</SelectItem>
+                    {collaboratorsConfig.map(c => (
+                      <SelectItem key={c.id} value={c.name}>{c.name}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+
+              <div>
+                <MultiStatusFilter
+                  placeholder="Filtrar por Status"
+                  options={[
+                    { value: "Pendente", label: "Pendente" },
+                    { value: "Enviado", label: "Enviado" },
+                    { value: "Recebido", label: "Recebido" },
+                    { value: "Executando", label: "Executando" },
+                    { value: "Finalizado", label: "Finalizado" },
+                  ]}
+                  selected={statusFilter}
+                  onChange={(val) => {
+                    setStatusFilter(val);
+                    setAnalysesPage(1);
+                  }}
+                  triggerClassName="h-9 text-xs"
+                />
+              </div>
+            </div>
+
+            {/* Linha 2: Material, Tipo de Análise e Intervalo de Datas */}
+            <div className="grid grid-cols-1 md:grid-cols-4 gap-3 pt-1 border-t border-slate-100">
+              {/* Filtro por Material (Ponto 1 & 13) */}
+              <div>
+                <Label className="text-[11px] text-muted-foreground mb-1 block font-semibold">Material:</Label>
+                <Select value={materialFilter || "all"} onValueChange={(val) => { setMaterialFilter(val === "all" ? "" : val); setAnalysesPage(1); }}>
+                  <SelectTrigger className="h-8 text-xs bg-white">
+                    <SelectValue placeholder="Todos os Materiais" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">Todos os Materiais</SelectItem>
+                    <SelectItem value="Solo">🌱 Solo</SelectItem>
+                    <SelectItem value="Foliar">🌿 Foliar</SelectItem>
+                    <SelectItem value="Biológico">🦠 Biológico</SelectItem>
+                    <SelectItem value="Físico">🪨 Físico / Textura</SelectItem>
+                    <SelectItem value="Outro">Outro Material</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+
+              {/* Filtro por Tipo de Análise (Ponto 13) */}
+              <div>
+                <Label className="text-[11px] text-muted-foreground mb-1 block font-semibold">Tipo de Análise:</Label>
+                <Select value={typeFilter || "all"} onValueChange={(val) => { setTypeFilter(val === "all" ? "" : val); setAnalysesPage(1); }}>
+                  <SelectTrigger className="h-8 text-xs bg-white">
+                    <SelectValue placeholder="Todos os Tipos" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">Todos os Tipos</SelectItem>
+                    {availableAnalysisTypes.map(t => (
+                      <SelectItem key={t} value={t}>{t}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+
+              {/* Filtro por Tipo de Data (Ponto 12) */}
+              <div>
+                <Label className="text-[11px] text-muted-foreground mb-1 block font-semibold">Referência de Data:</Label>
+                <Select value={dateFieldType} onValueChange={(val: any) => setDateFieldType(val)}>
+                  <SelectTrigger className="h-8 text-xs bg-white">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="sendDate">Data de Envio</SelectItem>
+                    <SelectItem value="receiptDate">Data de Recebimento</SelectItem>
+                    <SelectItem value="completionDate">Data de Conclusão / Laudo</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+
+              {/* Período De / Até (Ponto 12) */}
+              <div>
+                <Label className="text-[11px] text-muted-foreground mb-1 block font-semibold">Período (De / Até):</Label>
+                <div className="flex items-center gap-1.5">
+                  <Input
+                    type="date"
+                    value={dateFrom}
+                    onChange={(e) => { setDateFrom(e.target.value); setAnalysesPage(1); }}
+                    className="h-8 text-xs px-2 bg-white flex-1"
+                    title="Data Inicial"
+                  />
+                  <span className="text-muted-foreground text-xs">à</span>
+                  <Input
+                    type="date"
+                    value={dateTo}
+                    onChange={(e) => { setDateTo(e.target.value); setAnalysesPage(1); }}
+                    className="h-8 text-xs px-2 bg-white flex-1"
+                    title="Data Final"
+                  />
+                </div>
+              </div>
             </div>
           </div>
         </CardHeader>
         <CardContent>
-          {/* Barra de Edição de Status em Lote */}
+          {/* Barra de Edição em Lote (Status e Número de OS) */}
           {selectedIds.length > 0 && (
-            <div className="mb-4 p-3 rounded-lg border border-indigo-200 bg-indigo-50/70 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-3">
+            <div className="mb-4 p-3 rounded-lg border border-indigo-200 bg-indigo-50/70 flex flex-col xl:flex-row items-start xl:items-center justify-between gap-3">
               <div className="flex items-center gap-2 flex-wrap">
                 <Badge className="bg-indigo-600 text-white text-xs font-semibold">
                   {selectedIds.length} {selectedIds.length === 1 ? "análise selecionada" : "análises selecionadas"}
@@ -497,64 +673,92 @@ const AnalisesPrincipalPage = () => {
                 </span>
               </div>
 
-              <div className="flex flex-wrap items-center gap-2 w-full lg:w-auto">
-                <Select
-                  value={bulkStatus}
-                  onValueChange={(val) => setBulkStatus(val as AnalysisExecution["status"])}
-                >
-                  <SelectTrigger className="h-8 w-full sm:w-40 text-xs bg-white">
-                    <SelectValue placeholder="Novo Status" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="Pendente">Pendente</SelectItem>
-                    <SelectItem value="Enviado">Enviado</SelectItem>
-                    <SelectItem value="Recebido">Recebido</SelectItem>
-                    <SelectItem value="Executando">Executando</SelectItem>
-                    <SelectItem value="Finalizado">Finalizado</SelectItem>
-                  </SelectContent>
-                </Select>
+              <div className="flex flex-wrap items-center gap-3 w-full xl:w-auto">
+                {/* Lote 1: Avanço de Status */}
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  <Select
+                    value={bulkStatus}
+                    onValueChange={(val) => setBulkStatus(val as AnalysisExecution["status"])}
+                  >
+                    <SelectTrigger className="h-8 w-32 text-xs bg-white">
+                      <SelectValue placeholder="Novo Status" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="Pendente">Pendente</SelectItem>
+                      <SelectItem value="Enviado">Enviado</SelectItem>
+                      <SelectItem value="Recebido">Recebido</SelectItem>
+                      <SelectItem value="Executando">Executando</SelectItem>
+                      <SelectItem value="Finalizado">Finalizado</SelectItem>
+                    </SelectContent>
+                  </Select>
 
-                {(bulkStatus === "Enviado" || bulkStatus === "Recebido" || bulkStatus === "Finalizado") && (
-                  <Input
-                    type="date"
-                    value={bulkDate}
-                    onChange={(e) => setBulkDate(e.target.value)}
-                    className="h-8 w-full sm:w-36 text-xs bg-white"
-                    title={
-                      bulkStatus === "Enviado"
-                        ? "Data de Envio"
-                        : bulkStatus === "Recebido"
-                        ? "Data de Recebimento"
-                        : "Data de Conclusão"
-                    }
-                  />
-                )}
-
-                <Button
-                  type="button"
-                  size="sm"
-                  onClick={handleBulkStatusUpdate}
-                  disabled={isBulkUpdating}
-                  className="h-8 bg-indigo-600 hover:bg-indigo-700 text-white text-xs gap-1.5"
-                >
-                  {isBulkUpdating ? (
-                    <RefreshCw className="h-3.5 w-3.5 animate-spin" />
-                  ) : (
-                    <CheckCircle2 className="h-3.5 w-3.5" />
+                  {(bulkStatus === "Enviado" || bulkStatus === "Recebido" || bulkStatus === "Finalizado") && (
+                    <Input
+                      type="date"
+                      value={bulkDate}
+                      onChange={(e) => setBulkDate(e.target.value)}
+                      className="h-8 w-32 text-xs bg-white"
+                      title={
+                        bulkStatus === "Enviado"
+                          ? "Data de Envio"
+                          : bulkStatus === "Recebido"
+                          ? "Data de Recebimento"
+                          : "Data de Conclusão"
+                      }
+                    />
                   )}
-                  <span>{isBulkUpdating ? "Atualizando..." : "Aplicar Status em Lote"}</span>
-                </Button>
 
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => setSelectedIds([])}
-                  className="h-8 px-2 text-xs text-slate-600 hover:text-slate-900"
-                  title="Limpar seleção"
-                >
-                  <X className="h-4 w-4" />
-                </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    onClick={handleBulkStatusUpdate}
+                    disabled={isBulkUpdating}
+                    className="h-8 bg-indigo-600 hover:bg-indigo-700 text-white text-xs gap-1.5"
+                  >
+                    {isBulkUpdating ? (
+                      <RefreshCw className="h-3.5 w-3.5 animate-spin" />
+                    ) : (
+                      <CheckCircle2 className="h-3.5 w-3.5" />
+                    )}
+                    <span>Aplicar Status</span>
+                  </Button>
+                </div>
+
+                {/* Lote 2: Atribuição de OS do Laboratório (Ponto 10) */}
+                <div className="flex items-center gap-1.5 border-t sm:border-t-0 sm:border-l sm:pl-3 border-indigo-200 pt-2 sm:pt-0">
+                  <Input
+                    placeholder="Nº da OS Lab..."
+                    value={bulkLabOs}
+                    onChange={(e) => setBulkLabOs(e.target.value)}
+                    className="h-8 w-32 text-xs bg-white"
+                    title="Definir Número da OS do laboratório para as análises selecionadas"
+                  />
+                  <Button
+                    type="button"
+                    size="sm"
+                    onClick={handleBulkLabOsUpdate}
+                    disabled={isBulkUpdatingOs || !bulkLabOs.trim()}
+                    className="h-8 bg-blue-600 hover:bg-blue-700 text-white text-xs gap-1"
+                  >
+                    {isBulkUpdatingOs ? (
+                      <RefreshCw className="h-3.5 w-3.5 animate-spin" />
+                    ) : (
+                      <Hash className="h-3.5 w-3.5" />
+                    )}
+                    <span>Atribuir OS</span>
+                  </Button>
+
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => setSelectedIds([])}
+                    className="h-8 px-2 text-xs text-slate-600 hover:text-slate-900 ml-1"
+                    title="Limpar seleção"
+                  >
+                    <X className="h-4 w-4" />
+                  </Button>
+                </div>
               </div>
             </div>
           )}
@@ -584,11 +788,13 @@ const AnalisesPrincipalPage = () => {
                       />
                     </TableHead>
                     <TableHead>Tipo de Análise</TableHead>
+                    <TableHead>Material</TableHead>
+                    <TableHead>Nº OS Lab</TableHead>
                     <TableHead>Cliente / Fazenda</TableHead>
                     <TableHead>Laboratório</TableHead>
                     <TableHead>Qtd Amostras</TableHead>
                     <TableHead>Status</TableHead>
-                    <TableHead>Data Envio</TableHead>
+                    <TableHead>Datas</TableHead>
                     <TableHead className="text-right">Ações</TableHead>
                   </TableRow>
                 </TableHeader>
@@ -612,6 +818,19 @@ const AnalisesPrincipalPage = () => {
                         </Badge>
                       </TableCell>
                       <TableCell>
+                        {getMaterialBadge(a.material)}
+                      </TableCell>
+                      <TableCell>
+                        {a.labOsNumber ? (
+                          <span className="font-mono text-xs font-semibold px-2 py-0.5 rounded bg-slate-100 border border-slate-300 text-slate-800 inline-flex items-center gap-0.5">
+                            <Hash className="w-2.5 h-2.5 text-slate-500" />
+                            {a.labOsNumber}
+                          </span>
+                        ) : (
+                          <span className="text-muted-foreground text-xs">-</span>
+                        )}
+                      </TableCell>
+                      <TableCell>
                         <div className="font-medium flex items-center gap-1.5">
                           <span>{a.clientName}</span>
                           {a.isPartialImport && (
@@ -632,7 +851,26 @@ const AnalisesPrincipalPage = () => {
                         </span>
                       </TableCell>
                       <TableCell>{getStatusBadge(a.status)}</TableCell>
-                      <TableCell>{a.sendDate ? new Date(a.sendDate).toLocaleDateString('pt-BR') : "-"}</TableCell>
+                      <TableCell>
+                        <div className="text-xs space-y-0.5">
+                          <div>
+                            <span className="text-muted-foreground text-[10px]">Envio: </span>
+                            <span className="font-medium text-slate-700">{a.sendDate ? new Date(a.sendDate).toLocaleDateString('pt-BR') : "-"}</span>
+                          </div>
+                          {a.receiptDate && (
+                            <div>
+                              <span className="text-muted-foreground text-[10px]">Rec: </span>
+                              <span className="font-medium text-purple-700">{new Date(a.receiptDate).toLocaleDateString('pt-BR')}</span>
+                            </div>
+                          )}
+                          {a.completionDate && (
+                            <div>
+                              <span className="text-muted-foreground text-[10px]">Laudo: </span>
+                              <span className="font-medium text-emerald-700">{new Date(a.completionDate).toLocaleDateString('pt-BR')}</span>
+                            </div>
+                          )}
+                        </div>
+                      </TableCell>
                       <TableCell className="text-right">
                         <div className="flex justify-end gap-1">
                           <Button
@@ -880,6 +1118,34 @@ const AnalisesPrincipalPage = () => {
 
             <div className="grid grid-cols-2 gap-4">
               <div>
+                <Label>Material</Label>
+                <Select
+                  value={editFormData.material || "Solo"}
+                  onValueChange={(val) => setEditFormData(prev => ({ ...prev, material: val }))}
+                >
+                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="Solo">🌱 Solo</SelectItem>
+                    <SelectItem value="Foliar">🌿 Foliar</SelectItem>
+                    <SelectItem value="Biológico">🦠 Biológico</SelectItem>
+                    <SelectItem value="Físico">🪨 Físico / Textura</SelectItem>
+                    <SelectItem value="Outro">Outro Material</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+
+              <div>
+                <Label>Nº OS Laboratório</Label>
+                <Input
+                  placeholder="Ex: OS-2026-8942"
+                  value={editFormData.labOsNumber || ""}
+                  onChange={(e) => setEditFormData(prev => ({ ...prev, labOsNumber: e.target.value }))}
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-4">
+              <div>
                 <Label>Laboratório</Label>
                 <Select 
                   value={editFormData.collaborator} 
@@ -906,32 +1172,53 @@ const AnalisesPrincipalPage = () => {
               </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-3 gap-2">
               <div>
-                <Label>Data de Envio</Label>
+                <Label className="text-[11px]">Data de Envio</Label>
                 <Input
                   type="date"
                   value={editFormData.sendDate}
                   onChange={(e) => setEditFormData(prev => ({ ...prev, sendDate: e.target.value }))}
+                  className="text-xs"
                 />
               </div>
 
               <div>
-                <Label>Status</Label>
-                <Select 
-                  value={editFormData.status} 
-                  onValueChange={(val: any) => setEditFormData(prev => ({ ...prev, status: val }))}
-                >
-                  <SelectTrigger><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="Pendente">Pendente</SelectItem>
-                    <SelectItem value="Enviado">Enviado</SelectItem>
-                    <SelectItem value="Recebido">Recebido</SelectItem>
-                    <SelectItem value="Executando">Executando</SelectItem>
-                    <SelectItem value="Finalizado">Finalizado</SelectItem>
-                  </SelectContent>
-                </Select>
+                <Label className="text-[11px]">Data Recebimento</Label>
+                <Input
+                  type="date"
+                  value={editFormData.receiptDate}
+                  onChange={(e) => setEditFormData(prev => ({ ...prev, receiptDate: e.target.value }))}
+                  className="text-xs"
+                />
               </div>
+
+              <div>
+                <Label className="text-[11px]">Data Conclusão</Label>
+                <Input
+                  type="date"
+                  value={editFormData.completionDate}
+                  onChange={(e) => setEditFormData(prev => ({ ...prev, completionDate: e.target.value }))}
+                  className="text-xs"
+                />
+              </div>
+            </div>
+
+            <div>
+              <Label>Status</Label>
+              <Select 
+                value={editFormData.status} 
+                onValueChange={(val: any) => setEditFormData(prev => ({ ...prev, status: val }))}
+              >
+                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="Pendente">Pendente</SelectItem>
+                  <SelectItem value="Enviado">Enviado</SelectItem>
+                  <SelectItem value="Recebido">Recebido</SelectItem>
+                  <SelectItem value="Executando">Executando</SelectItem>
+                  <SelectItem value="Finalizado">Finalizado</SelectItem>
+                </SelectContent>
+              </Select>
             </div>
 
             <div className="flex justify-end space-x-2 pt-2 border-t">

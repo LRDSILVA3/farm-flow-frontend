@@ -21,6 +21,7 @@ import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Pagination, PaginationContent, PaginationItem, PaginationLink, PaginationNext, PaginationPrevious } from "@/components/ui/pagination";
 import { Edit, CheckCircle2, Play, Calendar, DollarSign, Ban, Printer, History, FlaskConical, MoreHorizontal } from "lucide-react";
+import { useAreaUnit } from "@/hooks/useAreaUnit";
 import { Order } from "@/hooks/useOrders";
 import { useClients } from "@/hooks/useClients";
 import { useFarms } from "@/hooks/useFarms";
@@ -88,6 +89,7 @@ export const OrdersTable = ({
 }: OrdersTableProps) => {
   const { clients } = useClients();
   const { farms } = useFarms();
+  const { formatArea } = useAreaUnit('orders');
 
   // Modals state
   const [selectedOrderForExec, setSelectedOrderForExec] = useState<Order | null>(null);
@@ -497,7 +499,7 @@ export const OrdersTable = ({
                           ? (Array.isArray(order.productsData) && order.productsData.length > 0
                               ? `${order.productsData.length} ${order.productsData.length === 1 ? 'produto' : 'produtos'}`
                               : "Venda Direta")
-                          : (totalArea > 0 ? `${formatHa(executedArea)} / ${formatHa(totalArea)} ha (${percentExec.toFixed(0)}%)` : "-")}
+                          : (totalArea > 0 ? `${formatArea(executedArea)} / ${formatArea(totalArea)} (${percentExec.toFixed(0)}%)` : "-")}
                       </span>
                       {contractYears > 1 && (
                         <span className="text-[10px] text-emerald-800 font-semibold block mt-0.5">
@@ -672,7 +674,7 @@ export const OrdersTable = ({
                           </div>
                           {totalArea > 0 && (
                             <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-700 bg-slate-100 border border-slate-200/80 px-2 py-0.5 rounded whitespace-nowrap">
-                              📐 {totalArea.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ha
+                              📐 {formatArea(totalArea)}
                             </span>
                           )}
                         </div>
@@ -699,7 +701,7 @@ export const OrdersTable = ({
                           <div className="flex justify-between text-[11px] gap-1">
                             <span className="font-bold text-xs text-slate-900">{percentExec.toFixed(0)}%</span>
                             <span className="text-muted-foreground text-[10px] whitespace-nowrap">
-                              {formatHa(executedArea)}/{formatHa(totalArea)} ha
+                              {formatArea(executedArea)} / {formatArea(totalArea)}
                             </span>
                           </div>
                           <div className="w-full bg-slate-100 rounded-full h-1.5 overflow-hidden border border-slate-200/60">

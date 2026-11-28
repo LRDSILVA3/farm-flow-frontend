@@ -7,6 +7,8 @@ import { Plus, Search, Clock, Play, CheckCircle2, DollarSign, RotateCcw } from "
 import { OrdersTable } from "./orders/OrdersTable";
 import { OrderForm } from "./orders/OrderForm";
 import { MultiStatusFilter } from "@/components/ui/multi-status-filter";
+import { useAreaUnit } from "@/hooks/useAreaUnit";
+import { AreaUnitToggle } from "@/components/ui/area-unit-toggle";
 import { useOrders, Order } from "@/hooks/useOrders";
 import { useClients } from "@/hooks/useClients";
 import { useFarms } from "@/hooks/useFarms";
@@ -40,11 +42,15 @@ const OrdersPage = () => {
 
   const { clients } = useClients();
   const { farms } = useFarms();
+  const { unit, setUnit } = useAreaUnit('orders');
 
   const [searchTerm, setSearchTerm] = useState("");
   const [serviceFilter, setServiceFilter] = useState("all");
   const [responsibleFilter, setResponsibleFilter] = useState("all");
   const [statusFilter, setStatusFilter] = useState<string[]>([]);
+  const [dateTypeFilter, setDateTypeFilter] = useState<"created" | "scheduled" | "executed">("created");
+  const [dateFrom, setDateFrom] = useState("");
+  const [dateTo, setDateTo] = useState("");
 
   const toggleKpiStatus = (status: string) => {
     setStatusFilter((prev) => {
@@ -216,7 +222,40 @@ const OrdersPage = () => {
       responsibleFilter === "all" ||
       orderResp === responsibleFilter.trim().toLowerCase();
 
-    return matchesSearch && matchesService && matchesStatus && matchesResponsible;
+    const matchesDate = (() => {
+      if (!dateFrom && !dateTo) return true;
+      const from = dateFrom ? dateFrom : "1900-01-01";
+      const to = dateTo ? dateTo : "2099-12-31";
+
+      if (dateTypeFilter === "created") {
+        const rawDate = order.createdAt || order.date || "";
+        const clean = typeof rawDate === "string" ? rawDate.split("T")[0] : "";
+        if (!clean) return true;
+        return clean >= from && clean <= to;
+      }
+
+      if (dateTypeFilter === "scheduled") {
+        if (!Array.isArray(order.schedules) || order.schedules.length === 0) return false;
+        return order.schedules.some((s) => {
+          const raw = s.scheduledDate || "";
+          const clean = typeof raw === "string" ? raw.split("T")[0] : "";
+          return clean >= from && clean <= to;
+        });
+      }
+
+      if (dateTypeFilter === "executed") {
+        if (!Array.isArray(order.executions) || order.executions.length === 0) return false;
+        return order.executions.some((e) => {
+          const raw = e.date || "";
+          const clean = typeof raw === "string" ? raw.split("T")[0] : "";
+          return clean >= from && clean <= to;
+        });
+      }
+
+      return true;
+    })();
+
+    return matchesSearch && matchesService && matchesStatus && matchesResponsible && matchesDate;
   });
 
   const serviceOptions = useMemo(() => {
@@ -253,7 +292,9 @@ const OrdersPage = () => {
     searchTerm.trim() !== "" ||
     serviceFilter !== "all" ||
     responsibleFilter !== "all" ||
-    statusFilter.length > 0;
+    statusFilter.length > 0 ||
+    dateFrom !== "" ||
+    dateTo !== "";
 
   return (
     <div className="space-y-6 pt-1">
@@ -262,10 +303,13 @@ const OrdersPage = () => {
           <h1 className="text-3xl font-bold tracking-tight">Pedidos</h1>
           <p className="text-muted-foreground">Gerencie orçamentos, aprovações, execuções e pagamentos de serviços</p>
         </div>
-        <Button onClick={() => { resetOrderForm(); setShowOrderForm(true); }} className="bg-green-600 hover:bg-green-700 w-full sm:w-auto">
-          <Plus className="h-4 w-4 mr-2" />
-          Novo Pedido
-        </Button>
+        <div className="flex items-center gap-2 flex-wrap">
+          <AreaUnitToggle unit={unit} onChange={setUnit} />
+          <Button onClick={() => { resetOrderForm(); setShowOrderForm(true); }} className="bg-green-600 hover:bg-green-700 w-full sm:w-auto">
+            <Plus className="h-4 w-4 mr-2" />
+            Novo Pedido
+          </Button>
+        </div>
       </div>
 
       {/* Mini-KPIs Clicáveis com Seleção Múltipla */}
@@ -379,6 +423,36 @@ const OrdersPage = () => {
                 }}
               />
 
+              {/* Filtro de Tipo de Data e Intervalo (Ponto 9) */}
+              <div className="flex items-center gap-1.5 flex-wrap w-full sm:w-auto bg-muted/40 p-1 rounded-md border border-input text-xs">
+                <Select value={dateTypeFilter} onValueChange={(v: any) => { setDateTypeFilter(v); setCurrentPage(1); }}>
+                  <SelectTrigger className="h-8 text-xs bg-background w-[140px] border-0 shadow-none">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="created">Data do Pedido</SelectItem>
+                    <SelectItem value="scheduled">Data Agendada</SelectItem>
+                    <SelectItem value="executed">Data Executada</SelectItem>
+                  </SelectContent>
+                </Select>
+                <div className="flex items-center gap-1">
+                  <span className="text-[11px] text-muted-foreground">De:</span>
+                  <Input
+                    type="date"
+                    value={dateFrom}
+                    onChange={(e) => { setDateFrom(e.target.value); setCurrentPage(1); }}
+                    className="h-8 text-xs bg-background w-[125px] px-1.5"
+                  />
+                  <span className="text-[11px] text-muted-foreground">Até:</span>
+                  <Input
+                    type="date"
+                    value={dateTo}
+                    onChange={(e) => { setDateTo(e.target.value); setCurrentPage(1); }}
+                    className="h-8 text-xs bg-background w-[125px] px-1.5"
+                  />
+                </div>
+              </div>
+
               {hasActiveFilters && (
                 <Button
                   type="button"
@@ -389,6 +463,8 @@ const OrdersPage = () => {
                     setServiceFilter("all");
                     setResponsibleFilter("all");
                     setStatusFilter([]);
+                    setDateFrom("");
+                    setDateTo("");
                     setCurrentPage(1);
                   }}
                   className="text-xs text-muted-foreground gap-1"
