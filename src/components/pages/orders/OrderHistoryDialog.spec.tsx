@@ -140,6 +140,36 @@ describe("OrderHistoryDialog", () => {
     expect(screen.getByText("Pedido criado.")).toBeInTheDocument();
   });
 
+  it("switches to Versões tab and displays version information and preserved previous versions", async () => {
+    const user = userEvent.setup();
+    const orderWithVersions: Order = {
+      ...sampleOrder,
+      version: 2,
+      financialNotes: "Ajuste operacional de fechamento",
+      versions: [
+        {
+          version: 1,
+          created_at: "2026-11-10T10:00:00.000Z",
+          value: 1000,
+          area: 50,
+          status: "Aprovado",
+          reason: "Contrato inicial aprovado",
+        },
+      ],
+    };
+
+    renderDialog({ open: true, order: orderWithVersions });
+
+    const versionsTab = await screen.findByRole("tab", {
+      name: /Versões \(2\)/i,
+    });
+    await user.click(versionsTab);
+
+    expect(await screen.findByText(/v2 \(Atual \/ Vigente\)/i)).toBeInTheDocument();
+    expect(screen.getByText(/v1 \(Anterior\)/i)).toBeInTheDocument();
+    expect(screen.getByText("Contrato inicial aprovado")).toBeInTheDocument();
+  });
+
   it("does not query server audit endpoint when dialog is closed", () => {
     renderDialog({ open: false, order: sampleOrder });
     expect(api.get).not.toHaveBeenCalled();

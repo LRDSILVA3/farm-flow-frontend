@@ -130,6 +130,24 @@ export interface OrderPaymentSchedule {
   notes?: string;
 }
 
+export interface OrderVersion {
+  version: number;
+  created_at: string;
+  value: number;
+  area: number;
+  status: string;
+  service_name?: string;
+  service_group?: string;
+  type?: string;
+  executed_area?: number;
+  executed_samples?: number;
+  total_samples?: number;
+  financial_notes?: string;
+  reason?: string;
+  products_data?: any;
+  plots?: any;
+}
+
 export interface Order {
   id: string;
   clientId: string;
@@ -155,6 +173,9 @@ export interface Order {
   executedSamples?: number;
   totalSamples?: number;
   paidAmount: number;
+  version?: number;
+  versions?: OrderVersion[];
+  financialNotes?: string;
   contractYears?: number;
   serviceDetails?: any;
   creatorId?: string;
@@ -182,9 +203,17 @@ interface OrderDB {
   executions?: any[];
   schedules?: any[];
   payments?: any[];
+  payment_schedules?: any[];
+  paymentSchedules?: any[];
+  plots?: any[];
   logs?: any[];
   executed_area?: number | string | null;
+  executed_samples?: number | string | null;
+  total_samples?: number | string | null;
   paid_amount?: number | string | null;
+  version?: number | null;
+  versions?: any[];
+  financial_notes?: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -283,6 +312,9 @@ const mapFromDB = (db: OrderDB): Order => {
     logs: Array.isArray(db.logs) ? db.logs : [],
     executedArea: numExecuted,
     paidAmount: numPaid,
+    version: Number(db.version) || 1,
+    versions: Array.isArray(db.versions) ? db.versions : [],
+    financialNotes: db.financial_notes || "",
     creatorId: db.user_id || (db as any).creator_id || "",
     creatorName: (db as any).creator_name || "",
     responsibleId: (db as any).responsible_id || db.user_id || "",

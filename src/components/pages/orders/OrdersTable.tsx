@@ -366,10 +366,17 @@ export const OrdersTable = ({
 
             <DropdownMenuItem
               onClick={() => setSelectedOrderForHistory(order)}
-              className="flex items-center gap-2 cursor-pointer py-1.5 text-xs"
+              className="flex items-center justify-between cursor-pointer py-1.5 text-xs"
             >
-              <History className="h-3.5 w-3.5 text-slate-600" />
-              <span>Histórico & Auditoria</span>
+              <div className="flex items-center gap-2">
+                <History className="h-3.5 w-3.5 text-slate-600" />
+                <span>Histórico & Versões</span>
+              </div>
+              {order.version && order.version > 1 && (
+                <span className="text-[10px] bg-amber-100 text-amber-800 font-bold px-1.5 py-0.2 rounded">
+                  v{order.version}
+                </span>
+              )}
             </DropdownMenuItem>
 
             {isPending && !String(order.id).startsWith("offline-") && (
@@ -648,8 +655,20 @@ export const OrdersTable = ({
                         </div>
                       ) : (
                         <div className="space-y-1">
-                          <div className="font-medium text-foreground text-xs leading-snug">
-                            {formatServiceName(order.serviceName || order.type)}
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <span className="font-medium text-foreground text-xs leading-snug">
+                              {formatServiceName(order.serviceName || order.type)}
+                            </span>
+                            {order.version && order.version > 1 && (
+                              <Badge
+                                variant="outline"
+                                className="text-[10px] px-1.5 py-0 bg-amber-50 text-amber-800 border-amber-300 font-semibold cursor-pointer hover:bg-amber-100"
+                                onClick={() => setSelectedOrderForHistory(order)}
+                                title={`Pedido revisado: Versão ${order.version}. Clique para ver histórico de versões.`}
+                              >
+                                v{order.version} (Revisado)
+                              </Badge>
+                            )}
                           </div>
                           {totalArea > 0 && (
                             <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-700 bg-slate-100 border border-slate-200/80 px-2 py-0.5 rounded whitespace-nowrap">

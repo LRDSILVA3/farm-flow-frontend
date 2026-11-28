@@ -38,7 +38,9 @@ import {
   RotateCcw,
   TrendingUp,
   SlidersHorizontal,
-  ChevronDown
+  ChevronDown,
+  ShieldCheck,
+  Layers,
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { api } from "@/services/api";
@@ -2535,11 +2537,21 @@ export const SchedulePage = () => {
                 <Textarea
                   id="adjustment-note"
                   rows={2}
-                  placeholder="Ex: Conclusão parcial autorizada pelo cliente..."
+                  placeholder="Ex: Conclusão operacional com área/amostras adicionais acordadas em campo..."
                   value={financeCompletionForm.adjustmentNote}
                   onChange={(e) => setFinanceCompletionForm({ ...financeCompletionForm, adjustmentNote: e.target.value })}
                   className="mt-1 text-xs resize-none"
                 />
+              </div>
+
+              <div className="p-2.5 rounded-lg border bg-blue-50/70 border-blue-200 text-xs flex items-start gap-2 text-blue-900">
+                <ShieldCheck className="h-4 w-4 text-blue-600 shrink-0 mt-0.5" />
+                <div className="space-y-0.5">
+                  <span className="font-semibold block">Preservação Histórica do Contrato:</span>
+                  <p className="text-[11px] text-blue-800 leading-snug">
+                    O valor ajustado atualizará o faturamento e gerará uma nova versão do pedido automaticamente. O contrato original acordado permanece arquivado intacto no histórico de versões para fins de auditoria e controle.
+                  </p>
+                </div>
               </div>
 
               <DialogFooter className="pt-2 border-t flex justify-end gap-2">
