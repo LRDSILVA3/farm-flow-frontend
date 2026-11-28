@@ -746,16 +746,17 @@ export const SchedulePage = () => {
         const remaining = Math.max(0, plotArea - plotExec);
         const percent = plotArea > 0 ? Math.min(100, Math.round((plotExec / plotArea) * 100)) : (totalOrdExec > 0 ? 100 : 0);
 
-        let rowStatus = exec.status;
-        if (exec.status !== 'Cancelado') {
-          if (percent >= 100) rowStatus = 'Concluído';
-          else if (percent > 0) rowStatus = 'Em Andamento';
-        }
-
         const schedForPlot = (exec.schedules || []).find(
           (s: any) => s.plotName && s.plotName.toLowerCase().trim() === plot.name.toLowerCase().trim()
         );
         const schedDate = schedForPlot?.scheduledDate || schedForPlot?.date || exec.scheduledDate;
+
+        let rowStatus = exec.status;
+        if (exec.status !== 'Cancelado') {
+          if (percent >= 100) rowStatus = 'Concluído';
+          else if (percent > 0) rowStatus = 'Em Andamento';
+          else if (schedDate) rowStatus = 'Agendado';
+        }
 
         rows.push({
           rowId: `${exec.id}-${plot.id || pIdx}`,

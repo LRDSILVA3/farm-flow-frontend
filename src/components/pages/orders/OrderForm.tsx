@@ -17,6 +17,7 @@ import { SoilSamplingServiceForm } from "./SoilSamplingServiceForm";
 import { DroneSprayingServiceForm } from "./DroneSprayingServiceForm";
 import { EqualizaServiceForm } from "./EqualizaServiceForm";
 import { ProductOrderForm } from "./ProductOrderForm";
+import { PlannedSchedulesSection } from "./PlannedSchedulesSection";
 import React, { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "@/services/api";
@@ -640,6 +641,20 @@ export const OrderForm = ({
                 }
               }}
             />
+          )}
+
+          {/* Agenda Prevista por Talhão para Todos os Serviços (Geração Automática de Agendamento Prévia) */}
+          {!isProductOrder && activeSpecializedService !== "Sistema Equaliza" && activeSpecializedService !== "Equaliza" && (
+            <div className="mt-4">
+              <PlannedSchedulesSection
+                plots={formData.plots || []}
+                totalAreaHa={parseFloat(formData.area || "0") || 0}
+                serviceName={formData.serviceName || formData.type || "Serviço"}
+                schedules={formData.schedules || []}
+                onSchedulesChange={(scheds) => onInputChange("schedules", scheds)}
+                disabled={editingOrder ? editingOrder.status !== "Pendente" : false}
+              />
+            </div>
           )}
 
           {/* Exibição Clara do Total Calculado */}
