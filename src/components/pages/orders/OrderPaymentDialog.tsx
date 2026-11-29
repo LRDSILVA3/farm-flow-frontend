@@ -128,7 +128,7 @@ export const OrderPaymentDialog: React.FC<OrderPaymentDialogProps> = ({
         const year = d.getFullYear();
         return `${day}/${month}/${year}`;
       }
-    } catch {}
+    } catch { }
     return String(raw);
   };
 

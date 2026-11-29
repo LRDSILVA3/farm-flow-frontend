@@ -353,6 +353,8 @@ export const OrderAnalysesDialog: React.FC<OrderAnalysesDialogProps> = ({
           open={showLabelsModal}
           onOpenChange={setShowLabelsModal}
           initialFarmId={order.farmId || (order as any).farm_id || order.farm?.id}
+          initialPlotId={(order as any).plotId || (order as any).plot_id || (order as any).plot?.id}
+          initialPlotName={(order as any).plotName || (order as any).plot_name || (order as any).plot?.name}
           initialClientName={clientName}
           orderId={order.id}
         />

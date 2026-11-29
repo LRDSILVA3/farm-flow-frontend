@@ -204,7 +204,9 @@ export const SampleLabelsDialog: React.FC<SampleLabelsDialogProps> = ({
 
       if (batch.farm_id) setSelectedFarmId(batch.farm_id);
       if (batch.plot_id) setSelectedPlotId(batch.plot_id);
-      if (batch.client_name) setLabelCustomerName(batch.client_name);
+      if (batch.client_name && batch.client_name !== "Cliente" && batch.client_name !== "Não informado") {
+        setLabelCustomerName(batch.client_name);
+      }
       if (batch.sender) setLabelSender(batch.sender);
       if (batch.order_id) setSelectedDispatchOrderId(batch.order_id);
 
@@ -306,28 +308,67 @@ export const SampleLabelsDialog: React.FC<SampleLabelsDialogProps> = ({
     return farmPlots.find((p) => p.id === selectedPlotId || p.name === selectedPlotId) || null;
   }, [farmPlots, selectedPlotId]);
 
+  // Regra de Prioridade do Nome na Etiqueta:
+  // 1º: Responsável do Talhão
+  // 2º: Responsável da Fazenda
+  // 3º: Nome do Cliente
+  const { resolvedDefaultName, nameSource } = useMemo(() => {
+    const plotResp = (
+      selectedPlot?.responsible_name ||
+      (selectedPlot as any)?.responsibleName ||
+      (selectedPlot as any)?.responsavel ||
+      (selectedPlot as any)?.responsible ||
+      (selectedPlot as any)?.responsavel_nome
+    )?.trim();
+    if (plotResp) {
+      return { resolvedDefaultName: plotResp, nameSource: "Responsável pelo Talhão" };
+    }
+
+    const farmResp = (
+      selectedFarm?.responsible_name ||
+      (selectedFarm as any)?.responsibleName ||
+      (selectedFarm as any)?.responsavel ||
+      (selectedFarm as any)?.responsible ||
+      (selectedFarm as any)?.responsavel_nome
+    )?.trim();
+    if (farmResp) {
+      return { resolvedDefaultName: farmResp, nameSource: "Responsável pela Fazenda" };
+    }
+
+    const farmClientId = selectedFarm?.client_id || (selectedFarm as any)?.clientId || selectedClientId;
+    const clientFound = clients.find((c) => c.id === farmClientId);
+    const clientName = (
+      selectedFarm?.client?.name ||
+      (selectedFarm as any)?.client?.nome ||
+      (selectedFarm as any)?.clientName ||
+      (selectedFarm as any)?.client_name ||
+      (selectedFarm as any)?.customer?.name ||
+      clientFound?.name ||
+      clientFound?.nome ||
+      initialClientName ||
+      ""
+    )?.trim();
+
+    if (clientName) {
+      return { resolvedDefaultName: clientName, nameSource: "Cliente / Produtor" };
+    }
+
+    return { resolvedDefaultName: "", nameSource: "" };
+  }, [selectedPlot, selectedFarm, clients, selectedClientId, initialClientName]);
+
   // Atualiza cliente e nome na etiqueta quando a fazenda ou talhão muda
   useEffect(() => {
     if (selectedFarm) {
-      if (selectedFarm.client_id) {
-        setSelectedClientId(selectedFarm.client_id);
+      const cId = selectedFarm.client_id || (selectedFarm as any)?.clientId;
+      if (cId) {
+        setSelectedClientId(cId);
       }
     }
 
-    // Regra de Prioridade do Nome na Etiqueta:
-    // 1º: Responsável do Talhão
-    // 2º: Responsável da Fazenda
-    // 3º: Nome do Cliente
-    const plotResp = selectedPlot?.responsible_name?.trim();
-    const farmResp = selectedFarm?.responsible_name?.trim();
-    const clientFound = clients.find(
-      (c) => c.id === (selectedFarm?.client_id || selectedClientId)
-    );
-    const clientName = clientFound?.name || selectedFarm?.clientName || initialClientName || "";
-
-    const finalName = plotResp || farmResp || clientName || "";
-    setLabelCustomerName(finalName);
-  }, [selectedFarm, selectedPlot, clients, selectedClientId, initialClientName]);
+    if (resolvedDefaultName) {
+      setLabelCustomerName(resolvedDefaultName);
+    }
+  }, [selectedFarm, selectedPlot, resolvedDefaultName]);
 
   // Informações calculadas da área
   const areaInfo = useMemo(() => {
@@ -637,11 +678,22 @@ export const SampleLabelsDialog: React.FC<SampleLabelsDialogProps> = ({
         farm_id: selectedFarmId || null,
         plot_id: selectedPlotId || null,
         order_id: selectedDispatchOrderId || orderId || null,
-        client_name: labelCustomerName || "Cliente",
+        client_name: labelCustomerName || resolvedDefaultName || "Cliente",
         farm_name: selectedFarm?.name || areaInfo.propTalhao,
         plot_name: selectedPlot?.name || initialPlotName || "Talhão",
-        responsible_name: selectedPlot?.responsible_name || selectedFarm?.responsible_name || labelCustomerName,
-        responsible_cpf: selectedPlot?.responsible_cpf || selectedFarm?.responsible_cpf || null,
+        responsible_name:
+          selectedPlot?.responsible_name ||
+          (selectedPlot as any)?.responsibleName ||
+          selectedFarm?.responsible_name ||
+          (selectedFarm as any)?.responsibleName ||
+          labelCustomerName ||
+          resolvedDefaultName,
+        responsible_cpf:
+          selectedPlot?.responsible_cpf ||
+          (selectedPlot as any)?.responsibleCpf ||
+          selectedFarm?.responsible_cpf ||
+          (selectedFarm as any)?.responsibleCpf ||
+          null,
         sender: labelSender,
         hectares: String(areaInfo.hectares),
         lot: String(areaInfo.lot),
@@ -753,7 +805,7 @@ export const SampleLabelsDialog: React.FC<SampleLabelsDialogProps> = ({
 
     const propTalhao = `${batch.farm_name || "Fazenda"} - ${batch.plot_name || "Talhão"}`;
     const rows = batchSamples.map((s) => {
-      const clientName = s.customName || batch.client_name || labelCustomerName || "Cliente";
+      const clientName = s.customName || batch.client_name || labelCustomerName || resolvedDefaultName || "Cliente";
       return [
         escapeCSV(clientName),
         escapeCSV(propTalhao),
@@ -927,7 +979,7 @@ export const SampleLabelsDialog: React.FC<SampleLabelsDialogProps> = ({
     };
 
     const rows = selectedSamples.map((s) => {
-      const clientName = s.customName || labelCustomerName || "Cliente";
+      const clientName = s.customName || labelCustomerName || resolvedDefaultName || "Cliente";
       return [
         escapeCSV(clientName),
         escapeCSV(areaInfo.propTalhao),
@@ -1096,11 +1148,15 @@ export const SampleLabelsDialog: React.FC<SampleLabelsDialogProps> = ({
                     <SelectValue placeholder="Selecione a Fazenda" />
                   </SelectTrigger>
                   <SelectContent>
-                    {farms.map((f) => (
-                      <SelectItem key={f.id} value={f.id}>
-                        {f.name} {f.clientName ? `(${f.clientName})` : ""}
-                      </SelectItem>
-                    ))}
+                    {farms.map((f) => {
+                      const cName = f.client?.name || f.clientName || f.client_name;
+                      const fResp = f.responsible_name || f.responsibleName || f.responsavel;
+                      return (
+                        <SelectItem key={f.id} value={f.id}>
+                          {f.name} {cName ? `(${cName})` : ""} {fResp ? `• Resp: ${fResp}` : ""}
+                        </SelectItem>
+                      );
+                    })}
                   </SelectContent>
                 </Select>
               </div>
@@ -1117,11 +1173,14 @@ export const SampleLabelsDialog: React.FC<SampleLabelsDialogProps> = ({
                     <SelectValue placeholder={farmPlots.length === 0 ? "Sem talhões cadastrados" : "Selecione o Talhão"} />
                   </SelectTrigger>
                   <SelectContent>
-                    {farmPlots.map((p) => (
-                      <SelectItem key={p.id || p.name} value={p.id || p.name}>
-                        {p.name} ({p.area ? `${parseFloat(p.area).toFixed(1)} ha` : "Área N/A"})
-                      </SelectItem>
-                    ))}
+                    {farmPlots.map((p) => {
+                      const pResp = p.responsible_name || p.responsibleName || p.responsavel;
+                      return (
+                        <SelectItem key={p.id || p.name} value={p.id || p.name}>
+                          {p.name} ({p.area ? `${parseFloat(p.area).toFixed(1)} ha` : "Área N/A"}) {pResp ? `• Resp: ${pResp}` : ""}
+                        </SelectItem>
+                      );
+                    })}
                   </SelectContent>
                 </Select>
               </div>
@@ -1130,7 +1189,17 @@ export const SampleLabelsDialog: React.FC<SampleLabelsDialogProps> = ({
               <div>
                 <Label className="text-xs flex items-center justify-between">
                   <span>Nome na Etiqueta:</span>
-                  <span className="text-[10px] text-muted-foreground font-normal">(Editável)</span>
+                  {nameSource && (
+                    <Badge variant="outline" className={`text-[10px] py-0 px-1.5 font-normal ${
+                      nameSource.includes("Talhão")
+                        ? "bg-emerald-50 text-emerald-700 border-emerald-300"
+                        : nameSource.includes("Fazenda")
+                        ? "bg-blue-50 text-blue-700 border-blue-300"
+                        : "bg-purple-50 text-purple-700 border-purple-300"
+                    }`}>
+                      {nameSource}
+                    </Badge>
+                  )}
                 </Label>
                 <Input
                   value={labelCustomerName}
@@ -1142,11 +1211,17 @@ export const SampleLabelsDialog: React.FC<SampleLabelsDialogProps> = ({
             </div>
 
             {/* Dados Resumidos Puxados Automaticamente */}
-            <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 pt-2 border-t text-xs">
+            <div className="grid grid-cols-2 sm:grid-cols-6 gap-2 pt-2 border-t text-xs">
               <div>
                 <span className="text-muted-foreground block text-[11px]">Propriedade/Talhão:</span>
                 <span className="font-semibold text-foreground truncate block" title={areaInfo.propTalhao}>
                   {areaInfo.propTalhao}
+                </span>
+              </div>
+              <div>
+                <span className="text-muted-foreground block text-[11px]">Nome / Responsável:</span>
+                <span className="font-semibold text-foreground truncate block" title={labelCustomerName || resolvedDefaultName}>
+                  {labelCustomerName || resolvedDefaultName || "Não informado"}
                 </span>
               </div>
               <div>
@@ -1573,7 +1648,7 @@ export const SampleLabelsDialog: React.FC<SampleLabelsDialogProps> = ({
                         {/* Linha 3: Informações do Produtor e Talhão */}
                         <div className="space-y-0.5 text-[10px] pt-1">
                           <div className="truncate">
-                            <strong className="text-gray-700">Nome:</strong> {labelCustomerName || "Não informado"}
+                            <strong className="text-gray-700">Nome:</strong> {s.customName || labelCustomerName || resolvedDefaultName || "Não informado"}
                           </div>
                           <div className="truncate">
                             <strong className="text-gray-700">Prop/Talhão:</strong> {areaInfo.propTalhao}

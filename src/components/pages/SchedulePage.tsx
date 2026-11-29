@@ -1953,14 +1953,14 @@ export const SchedulePage = () => {
                   type="date"
                   value={dateFrom}
                   onChange={(e) => setDateFrom(e.target.value)}
-                  className="text-xs bg-background h-9 px-2"
+                  className="text-xs bg-background h-9 w-[150px] min-w-[150px] px-2.5 pr-1.5"
                   title="Data Inicial"
                 />
                 <Input
                   type="date"
                   value={dateTo}
                   onChange={(e) => setDateTo(e.target.value)}
-                  className="text-xs bg-background h-9 px-2"
+                  className="text-xs bg-background h-9 w-[150px] min-w-[150px] px-2.5 pr-1.5"
                   title="Data Final"
                 />
               </div>
