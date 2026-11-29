@@ -2,6 +2,7 @@ import React from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { DecimalInput } from "@/components/ui/decimal-input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -35,6 +36,18 @@ const UNITS = [
   { value: "sc", label: "Saco (sc)" },
   { value: "un", label: "Unidade (un)" },
 ];
+
+const formatCurrencyInput = (val: number | string | null | undefined) =>
+  (Number(val) || 0).toLocaleString("pt-BR", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
+
+const parseCurrencyMask = (raw: string): number => {
+  const digits = raw.replace(/\D/g, "");
+  if (!digits) return 0;
+  return parseInt(digits, 10) / 100;
+};
 
 export const ProductModal: React.FC<ProductModalProps> = ({
   showProductForm,
@@ -150,29 +163,41 @@ export const ProductModal: React.FC<ProductModalProps> = ({
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <Label htmlFor="cost-price" className="text-xs">Preço de Custo / Compra (R$)</Label>
-                <Input
-                  id="cost-price"
-                  type="number"
-                  step="0.01"
-                  value={productFormData.costPrice ?? 0}
-                  onChange={(e) => handleProductInputChange("costPrice", parseFloat(e.target.value) || 0)}
-                  placeholder="0.00"
-                  className="mt-1"
-                />
+                <div className="mt-1 flex items-center rounded-md border border-input bg-background overflow-hidden shadow-xs focus-within:ring-1 focus-within:ring-emerald-500 h-10">
+                  <span className="px-2.5 py-2 text-xs font-semibold text-muted-foreground bg-muted/40 border-r border-input select-none">
+                    R$
+                  </span>
+                  <Input
+                    id="cost-price"
+                    type="text"
+                    inputMode="numeric"
+                    value={formatCurrencyInput(productFormData.costPrice ?? 0)}
+                    onFocus={(e) => e.target.select()}
+                    onChange={(e) => handleProductInputChange("costPrice", parseCurrencyMask(e.target.value))}
+                    placeholder="0,00"
+                    className="h-10 border-0 bg-transparent px-2.5 text-sm font-semibold text-right tabular-nums focus-visible:ring-0 shadow-none w-full"
+                  />
+                </div>
                 <span className="text-[11px] text-muted-foreground">Valor pago ao fornecedor</span>
               </div>
               <div>
                 <Label htmlFor="sale-price" className="text-xs">Preço de Venda / Aplicação (R$) *</Label>
-                <Input
-                  id="sale-price"
-                  type="number"
-                  step="0.01"
-                  value={productFormData.valuePerUnit ?? productFormData.unitValue ?? 0}
-                  onChange={(e) => handleProductInputChange("valuePerUnit", parseFloat(e.target.value) || 0)}
-                  placeholder="0.00"
-                  required
-                  className="mt-1"
-                />
+                <div className="mt-1 flex items-center rounded-md border border-input bg-background overflow-hidden shadow-xs focus-within:ring-1 focus-within:ring-emerald-500 h-10">
+                  <span className="px-2.5 py-2 text-xs font-semibold text-muted-foreground bg-muted/40 border-r border-input select-none">
+                    R$
+                  </span>
+                  <Input
+                    id="sale-price"
+                    type="text"
+                    inputMode="numeric"
+                    value={formatCurrencyInput(productFormData.valuePerUnit ?? productFormData.unitValue ?? 0)}
+                    onFocus={(e) => e.target.select()}
+                    onChange={(e) => handleProductInputChange("valuePerUnit", parseCurrencyMask(e.target.value))}
+                    placeholder="0,00"
+                    required
+                    className="h-10 border-0 bg-transparent px-2.5 text-sm font-semibold text-right tabular-nums focus-visible:ring-0 shadow-none w-full"
+                  />
+                </div>
                 <span className="text-[11px] text-muted-foreground">Valor cobrado no pedido do produtor</span>
               </div>
             </div>
@@ -210,27 +235,23 @@ export const ProductModal: React.FC<ProductModalProps> = ({
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
                 <div>
                   <Label htmlFor="prod-quantity" className="text-xs">Saldo Atual em Estoque ({productFormData.unit || "un"})</Label>
-                  <Input
+                  <DecimalInput
                     id="prod-quantity"
-                    type="number"
-                    step="0.01"
                     value={productFormData.quantity ?? 0}
-                    onChange={(e) => handleProductInputChange("quantity", parseFloat(e.target.value) || 0)}
-                    placeholder="0.00"
-                    className="mt-1"
+                    onValueChange={(val) => handleProductInputChange("quantity", val ?? 0)}
+                    placeholder="0,00"
+                    className="mt-1 text-right font-semibold tabular-nums"
                   />
                   <span className="text-[11px] text-muted-foreground">Quantidade física disponível</span>
                 </div>
                 <div>
                   <Label htmlFor="min-stock" className="text-xs">Estoque Mínimo para Alerta ({productFormData.unit || "un"})</Label>
-                  <Input
+                  <DecimalInput
                     id="min-stock"
-                    type="number"
-                    step="0.01"
                     value={productFormData.minStock ?? 0}
-                    onChange={(e) => handleProductInputChange("minStock", parseFloat(e.target.value) || 0)}
-                    placeholder="0.00"
-                    className="mt-1"
+                    onValueChange={(val) => handleProductInputChange("minStock", val ?? 0)}
+                    placeholder="0,00"
+                    className="mt-1 text-right font-semibold tabular-nums"
                   />
                   <span className="text-[11px] text-muted-foreground">Avisa quando o saldo ficar menor ou igual</span>
                 </div>

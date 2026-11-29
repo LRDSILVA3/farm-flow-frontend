@@ -533,7 +533,7 @@ export const OrderPaymentDialog: React.FC<OrderPaymentDialogProps> = ({
                     <TableHeader className="bg-muted/40">
                       <TableRow className="h-8">
                         <TableHead className="py-1.5 px-2.5">Safra / Parcela</TableHead>
-                        <TableHead className="py-1.5 px-2 w-[135px]">Vencimento</TableHead>
+                        <TableHead className="py-1.5 px-2 w-[158px]">Vencimento</TableHead>
                         <TableHead className="py-1.5 px-2 w-[145px]">Valor da Parcela</TableHead>
                         <TableHead className="py-1.5 px-2 w-[85px]">Status</TableHead>
                         <TableHead className="py-1.5 px-2.5 text-right w-[125px]">Ações</TableHead>
@@ -572,7 +572,7 @@ export const OrderPaymentDialog: React.FC<OrderPaymentDialogProps> = ({
                                       : sched.dueDate || ''
                                   }
                                   onChange={(e) => handleUpdateScheduleField(sched.id, 'dueDate', e.target.value)}
-                                  className="h-8 w-[128px] text-xs bg-white px-2 font-medium text-slate-800"
+                                  className="h-8 w-[148px] min-w-[148px] text-xs bg-white px-2.5 font-medium text-slate-800"
                                 />
                               )}
                             </TableCell>

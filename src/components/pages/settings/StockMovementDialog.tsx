@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { DecimalInput } from "@/components/ui/decimal-input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -31,16 +32,28 @@ export const StockMovementDialog: React.FC<StockMovementDialogProps> = ({
   onSaveMovement,
 }) => {
   const [type, setType] = useState<'ENTRADA' | 'SAIDA_AVULSA' | 'AJUSTE'>('ENTRADA');
-  const [quantity, setQuantity] = useState<number | string>("");
-  const [unitPrice, setUnitPrice] = useState<number | string>("");
+  const [quantity, setQuantity] = useState<number | null>(null);
+  const [unitPrice, setUnitPrice] = useState<number>(0);
   const [documentNumber, setDocumentNumber] = useState("");
   const [notes, setNotes] = useState("");
   const [saving, setSaving] = useState(false);
 
+  const formatCurrencyInput = (val: number) =>
+    (Number(val) || 0).toLocaleString("pt-BR", {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    });
+
+  const parseCurrencyMask = (raw: string): number => {
+    const digits = raw.replace(/\D/g, "");
+    if (!digits) return 0;
+    return parseInt(digits, 10) / 100;
+  };
+
   if (!product) return null;
 
   const currentStock = Number(product.quantity) || 0;
-  const numQty = parseFloat(quantity as string) || 0;
+  const numQty = quantity ?? 0;
 
   let projectedStock = currentStock;
   if (type === 'ENTRADA') projectedStock = currentStock + numQty;
@@ -55,15 +68,15 @@ export const StockMovementDialog: React.FC<StockMovementDialogProps> = ({
     const success = await onSaveMovement(product.id, {
       type,
       quantity: numQty,
-      unit_price: unitPrice ? parseFloat(unitPrice as string) : undefined,
+      unit_price: unitPrice > 0 ? unitPrice : undefined,
       document_number: documentNumber.trim() || undefined,
       notes: notes.trim() || undefined,
     });
     setSaving(false);
 
     if (success) {
-      setQuantity("");
-      setUnitPrice("");
+      setQuantity(null);
+      setUnitPrice(0);
       setDocumentNumber("");
       setNotes("");
       onOpenChange(false);
@@ -139,16 +152,13 @@ export const StockMovementDialog: React.FC<StockMovementDialogProps> = ({
               <Label htmlFor="mov-qty" className="text-xs font-semibold">
                 {type === 'AJUSTE' ? 'Novo Saldo Contado *' : 'Quantidade *'}
               </Label>
-              <Input
+              <DecimalInput
                 id="mov-qty"
-                type="number"
-                step="0.01"
-                min="0"
                 value={quantity}
-                onChange={(e) => setQuantity(e.target.value)}
-                placeholder="0.00"
+                onValueChange={(val) => setQuantity(val)}
+                placeholder="0,00"
                 required
-                className="mt-1"
+                className="mt-1 text-right font-semibold tabular-nums"
               />
             </div>
 
@@ -156,16 +166,21 @@ export const StockMovementDialog: React.FC<StockMovementDialogProps> = ({
               <Label htmlFor="mov-price" className="text-xs font-semibold">
                 Custo Unitário (R$)
               </Label>
-              <Input
-                id="mov-price"
-                type="number"
-                step="0.01"
-                min="0"
-                value={unitPrice}
-                onChange={(e) => setUnitPrice(e.target.value)}
-                placeholder={product.costPrice ? product.costPrice.toFixed(2) : "0.00"}
-                className="mt-1"
-              />
+              <div className="mt-1 flex items-center rounded-md border border-input bg-background overflow-hidden shadow-xs focus-within:ring-1 focus-within:ring-emerald-500 h-10">
+                <span className="px-2.5 py-2 text-xs font-semibold text-muted-foreground bg-muted/40 border-r border-input select-none">
+                  R$
+                </span>
+                <Input
+                  id="mov-price"
+                  type="text"
+                  inputMode="numeric"
+                  value={unitPrice > 0 ? formatCurrencyInput(unitPrice) : ""}
+                  onFocus={(e) => e.target.select()}
+                  onChange={(e) => setUnitPrice(parseCurrencyMask(e.target.value))}
+                  placeholder={product.costPrice ? formatCurrencyInput(product.costPrice) : "0,00"}
+                  className="h-10 border-0 bg-transparent px-2.5 text-sm font-semibold text-right tabular-nums focus-visible:ring-0 shadow-none w-full"
+                />
+              </div>
             </div>
           </div>
 
@@ -202,7 +217,7 @@ export const StockMovementDialog: React.FC<StockMovementDialogProps> = ({
             </Button>
             <Button
               type="submit"
-              disabled={saving || (!quantity && type !== 'AJUSTE')}
+              disabled={saving || ((quantity === null || quantity <= 0) && type !== 'AJUSTE')}
               className="bg-emerald-600 hover:bg-emerald-700"
             >
               {saving ? "Salvando..." : "Confirmar Movimentação"}

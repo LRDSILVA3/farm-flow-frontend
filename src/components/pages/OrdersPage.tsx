@@ -435,20 +435,20 @@ const OrdersPage = () => {
                     <SelectItem value="executed">Data Executada</SelectItem>
                   </SelectContent>
                 </Select>
-                <div className="flex items-center gap-1">
+                <div className="flex items-center gap-1.5 flex-wrap">
                   <span className="text-[11px] text-muted-foreground">De:</span>
                   <Input
                     type="date"
                     value={dateFrom}
                     onChange={(e) => { setDateFrom(e.target.value); setCurrentPage(1); }}
-                    className="h-8 text-xs bg-background w-[125px] px-1.5"
+                    className="h-8 text-xs bg-background w-[148px] min-w-[148px] px-2.5"
                   />
                   <span className="text-[11px] text-muted-foreground">Até:</span>
                   <Input
                     type="date"
                     value={dateTo}
                     onChange={(e) => { setDateTo(e.target.value); setCurrentPage(1); }}
-                    className="h-8 text-xs bg-background w-[125px] px-1.5"
+                    className="h-8 text-xs bg-background w-[148px] min-w-[148px] px-2.5"
                   />
                 </div>
               </div>

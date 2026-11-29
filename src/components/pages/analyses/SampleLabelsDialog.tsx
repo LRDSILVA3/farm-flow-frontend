@@ -124,6 +124,7 @@ export const SampleLabelsDialog: React.FC<SampleLabelsDialogProps> = ({
   const [isSavingBatch, setIsSavingBatch] = useState<boolean>(false);
   const [selectedBatchDetails, setSelectedBatchDetails] = useState<any | null>(null);
   const [batchIdToDelete, setBatchIdToDelete] = useState<string | null>(null);
+  const hasAutoRestoredRef = useRef<boolean>(false);
 
   // Estado para Despacho ao Laboratório a partir das Etiquetas
   const [showDispatchModal, setShowDispatchModal] = useState<boolean>(false);
@@ -164,7 +165,63 @@ export const SampleLabelsDialog: React.FC<SampleLabelsDialogProps> = ({
     };
   }, [open]);
 
-  // Carrega histórico de lotes emitidos
+  // Restaura todos os pontos (emitidos + pendentes) de um lote salvo no banco
+  const restoreBatchToEditor = useCallback(
+    (batch: any, showToastMessage = false) => {
+      if (!batch) return;
+      const emitted = Array.isArray(batch.samples) ? batch.samples : [];
+      const pending = Array.isArray(batch.pending_samples) ? batch.pending_samples : [];
+      const combined: TrackMakerSample[] = [
+        ...emitted.map((s: any, idx: number) => ({
+          id: s.id || `saved-emitted-${idx + 1}-${Date.now()}`,
+          originalName: s.originalName || s.name || `Ponto_${s.sampleNumber}`,
+          sampleNumber: String(s.sampleNumber || idx + 1),
+          iconCode: s.iconCode || "48",
+          analysisType: s.analysisType || "Macro",
+          depth: s.depth || defaultDepth,
+          status: (s.status as "Coletado" | "Pendente") || "Coletado",
+          selected: true,
+          easting: s.easting,
+          northing: s.northing,
+          customName: s.customName || "",
+        })),
+        ...pending.map((s: any, idx: number) => ({
+          id: s.id || `saved-pending-${idx + 1}-${Date.now()}`,
+          originalName: s.originalName || s.name || `Ponto_${s.sampleNumber}`,
+          sampleNumber: String(s.sampleNumber || idx + 1),
+          iconCode: s.iconCode || "48",
+          analysisType: s.analysisType || "Macro",
+          depth: s.depth || defaultDepth,
+          status: (s.status as "Coletado" | "Pendente") || "Pendente",
+          selected: false,
+          easting: s.easting,
+          northing: s.northing,
+          customName: s.customName || "",
+        })),
+      ];
+
+      if (combined.length === 0) return;
+
+      if (batch.farm_id) setSelectedFarmId(batch.farm_id);
+      if (batch.plot_id) setSelectedPlotId(batch.plot_id);
+      if (batch.client_name) setLabelCustomerName(batch.client_name);
+      if (batch.sender) setLabelSender(batch.sender);
+      if (batch.order_id) setSelectedDispatchOrderId(batch.order_id);
+
+      setSamples(combined);
+      setActiveTab("import");
+
+      if (showToastMessage) {
+        toast({
+          title: "Pontos Salvos Carregados!",
+          description: `${combined.length} pontos (${emitted.length} selecionados, ${pending.length} pendentes) restaurados do lote salvo.`,
+        });
+      }
+    },
+    [defaultDepth, toast]
+  );
+
+  // Carrega histórico de lotes emitidos e restaura automaticamente o último lote salvo ao abrir o modal
   const loadSavedBatches = useCallback(async () => {
     try {
       setLoadingBatches(true);
@@ -174,17 +231,29 @@ export const SampleLabelsDialog: React.FC<SampleLabelsDialogProps> = ({
       const res = await api.get<any[]>(url);
       if (Array.isArray(res)) {
         setSavedBatches(res);
+        if (!hasAutoRestoredRef.current && res.length > 0) {
+          const matchingBatch =
+            (selectedPlotId
+              ? res.find((b) => b.plot_id === selectedPlotId || b.plot_name === initialPlotName)
+              : null) || res[0];
+          if (matchingBatch) {
+            hasAutoRestoredRef.current = true;
+            restoreBatchToEditor(matchingBatch, false);
+          }
+        }
       }
     } catch (err) {
       console.error("Erro ao carregar lotes de etiquetas salvos", err);
     } finally {
       setLoadingBatches(false);
     }
-  }, [selectedFarmId]);
+  }, [selectedFarmId, selectedPlotId, initialPlotName, restoreBatchToEditor]);
 
   useEffect(() => {
     if (open) {
       loadSavedBatches();
+    } else {
+      hasAutoRestoredRef.current = false;
     }
   }, [open, loadSavedBatches]);
 
@@ -546,20 +615,20 @@ export const SampleLabelsDialog: React.FC<SampleLabelsDialogProps> = ({
     return { counts, sampleNumbersByType, total: selectedSamples.length };
   }, [samples]);
 
-  // Grava lote de emissão no banco de dados
+  // Grava lote de emissão no banco de dados (salva tanto selecionados quanto pendentes)
   const handleSaveBatch = async (isManualClick = true) => {
-    const selectedSamples = samples.filter((s) => s.selected);
-    if (selectedSamples.length === 0) {
+    if (samples.length === 0) {
       if (isManualClick) {
         toast({
-          title: "Nenhuma amostra selecionada",
-          description: "Selecione as amostras para salvar o lote de emissão.",
+          title: "Nenhum ponto importado",
+          description: "Importe os pontos do TrackMaker antes de salvar o lote.",
           variant: "destructive",
         });
       }
       return;
     }
 
+    const selectedSamples = samples.filter((s) => s.selected);
     const pendingSamples = samples.filter((s) => !s.selected);
 
     try {
@@ -1405,7 +1474,7 @@ export const SampleLabelsDialog: React.FC<SampleLabelsDialogProps> = ({
                     size="sm"
                     variant="outline"
                     onClick={() => handleSaveBatch(true)}
-                    disabled={isSavingBatch || metrics.selected === 0}
+                    disabled={isSavingBatch || samples.length === 0}
                     className="h-8 px-3 text-xs gap-1 border-indigo-300 text-indigo-700 hover:bg-indigo-50"
                     title="Salva este lote de emissão com os dados da área no histórico"
                   >
@@ -1655,6 +1724,17 @@ export const SampleLabelsDialog: React.FC<SampleLabelsDialogProps> = ({
                           <Button
                             size="sm"
                             variant="outline"
+                            onClick={() => restoreBatchToEditor(batch, true)}
+                            className="h-7 text-xs gap-1 text-indigo-700 hover:bg-indigo-50 border-indigo-300 font-semibold"
+                            title="Reabre todos os pontos deste lote (selecionados e pendentes) na tela de edição"
+                          >
+                            <Upload className="h-3.5 w-3.5" />
+                            <span>Abrir Pontos</span>
+                          </Button>
+
+                          <Button
+                            size="sm"
+                            variant="outline"
                             onClick={() => setSelectedBatchDetails(isExpanded ? null : batch)}
                             className="h-7 text-xs gap-1"
                           >
@@ -1759,7 +1839,7 @@ export const SampleLabelsDialog: React.FC<SampleLabelsDialogProps> = ({
                 variant="outline"
                 size="sm"
                 onClick={() => handleSaveBatch(true)}
-                disabled={metrics.selected === 0 || isSavingBatch}
+                disabled={samples.length === 0 || isSavingBatch}
                 className="text-xs gap-1 border-indigo-200 text-indigo-700 hover:bg-indigo-50"
                 title="Salva o lote e o histórico de emissão no banco de dados"
               >

@@ -316,7 +316,7 @@ export const PlannedPaymentSchedulesSection: React.FC<PlannedPaymentSchedulesSec
             value={firstDueDate}
             onChange={(e) => handleFirstDateChange(e.target.value)}
             disabled={disabled}
-            className="h-7 text-xs w-[130px] bg-background px-1.5"
+            className="h-8 text-xs w-[148px] min-w-[148px] bg-background px-2.5"
           />
         </div>
 
@@ -372,7 +372,7 @@ export const PlannedPaymentSchedulesSection: React.FC<PlannedPaymentSchedulesSec
                 value={item.dueDate}
                 onChange={(e) => handleUpdateField(idx, 'dueDate', e.target.value)}
                 disabled={disabled}
-                className="h-7 text-xs bg-background px-1.5 font-medium"
+                className="h-8 text-xs bg-background px-2.5 min-w-[145px] font-medium"
               />
             </div>
 

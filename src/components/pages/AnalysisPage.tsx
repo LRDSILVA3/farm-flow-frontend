@@ -650,20 +650,20 @@ const AnalisesPrincipalPage = () => {
               {/* Período De / Até (Ponto 12) */}
               <div>
                 <Label className="text-[11px] text-muted-foreground mb-1 block font-semibold">Período (De / Até):</Label>
-                <div className="flex items-center gap-1.5">
+                <div className="flex items-center gap-1.5 flex-wrap">
                   <Input
                     type="date"
                     value={dateFrom}
                     onChange={(e) => { setDateFrom(e.target.value); setAnalysesPage(1); }}
-                    className="h-8 text-xs px-2 bg-white flex-1"
+                    className="h-8 text-xs px-2.5 bg-white flex-1 min-w-[145px]"
                     title="Data Inicial"
                   />
-                  <span className="text-muted-foreground text-xs">à</span>
+                  <span className="text-muted-foreground text-xs">até</span>
                   <Input
                     type="date"
                     value={dateTo}
                     onChange={(e) => { setDateTo(e.target.value); setAnalysesPage(1); }}
-                    className="h-8 text-xs px-2 bg-white flex-1"
+                    className="h-8 text-xs px-2.5 bg-white flex-1 min-w-[145px]"
                     title="Data Final"
                   />
                 </div>
@@ -708,7 +708,7 @@ const AnalisesPrincipalPage = () => {
                       type="date"
                       value={bulkDate}
                       onChange={(e) => setBulkDate(e.target.value)}
-                      className="h-8 w-32 text-xs bg-white"
+                      className="h-8 w-[148px] min-w-[148px] px-2.5 text-xs bg-white"
                       title={
                         bulkStatus === "Enviado"
                           ? "Data de Envio"
