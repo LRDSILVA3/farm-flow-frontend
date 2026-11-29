@@ -18,6 +18,7 @@ import { DroneSprayingServiceForm } from "./DroneSprayingServiceForm";
 import { EqualizaServiceForm } from "./EqualizaServiceForm";
 import { ProductOrderForm } from "./ProductOrderForm";
 import { PlannedSchedulesSection } from "./PlannedSchedulesSection";
+import { PlannedPaymentSchedulesSection } from "./PlannedPaymentSchedulesSection";
 import React, { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "@/services/api";
@@ -658,6 +659,26 @@ export const OrderForm = ({
                 serviceName={formData.serviceName || formData.type || "Serviço"}
                 schedules={formData.schedules || []}
                 onSchedulesChange={(scheds) => onInputChange("schedules", scheds)}
+                disabled={editingOrder ? editingOrder.status !== "Pendente" : false}
+              />
+            </div>
+          )}
+
+          {/* Agenda de Pagamento Prevista para Todos os Serviços e Vendas (exceto Equaliza que já possui cronograma plurianual) */}
+          {activeSpecializedService !== "Sistema Equaliza" && activeSpecializedService !== "Equaliza" && (
+            <div className="mt-4">
+              <PlannedPaymentSchedulesSection
+                totalValue={
+                  parseFloat(
+                    String(formData.value || "0")
+                      .replace(/[R$\s]/g, "")
+                      .replace(/\.(?=\d{3})/g, "")
+                      .replace(",", ".")
+                  ) || 0
+                }
+                serviceName={formData.serviceName || formData.type || "Serviço"}
+                paymentSchedules={(formData as any).paymentSchedules || []}
+                onPaymentSchedulesChange={(payScheds) => onInputChange("paymentSchedules", payScheds)}
                 disabled={editingOrder ? editingOrder.status !== "Pendente" : false}
               />
             </div>
