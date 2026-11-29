@@ -15,6 +15,10 @@ export interface SoilSamplingParams {
   descontoManual?: number; // Desconto em R$
   descontoPercentualManual?: number; // Desconto em %
   valorFechadoManual?: number; // Valor Total Fechado em R$
+  customNumCompleta?: number; // Quantidade customizada de análises completas 0-20cm
+  customNumMacro?: number; // Quantidade customizada de análises macro simples 0-20cm
+  customNum20_40cm?: number; // Quantidade customizada de análises 20-40cm
+  customNumFisicas?: number; // Quantidade customizada de análises físicas
 }
 
 export interface SoilSamplingCalculationResult {
@@ -82,6 +86,10 @@ export class SoilSamplingService {
       descontoManual,
       descontoPercentualManual,
       valorFechadoManual,
+      customNumCompleta,
+      customNumMacro,
+      customNum20_40cm,
+      customNumFisicas,
     } = params;
 
     const AP_ATE_50_ALQ = this.getVar('AP_ATE_50_ALQ', 345.124551);
@@ -164,36 +172,55 @@ export class SoilSamplingService {
     if (desejaEnxofre) valorUnitarioAnalise += VALOR_ANALISE_ENXOFRE;
     if (desejaMicronutrientes) valorUnitarioAnalise += VALOR_ANALISE_MICRONUTRIENTES;
 
-    // 20-40cm analyses (only when area and points are positive)
-    const numAnalises20_40cm =
+    // 20-40cm analyses (only when area and points are positive; allows custom override)
+    const suggested20_40cm =
       desejaAnalise20_40cm && alqueires > 0 && numPontos > 0
         ? (numPontos / 10 < 1 ? 1 : Math.round(numPontos / 10))
         : 0;
-    const total20_40cm = numAnalises20_40cm * ANALISE_20_40_CM_VALOR_ANALISE;
+    const effective20_40cm =
+      customNum20_40cm !== undefined ? Math.max(0, customNum20_40cm) : suggested20_40cm;
+    const total20_40cm = effective20_40cm * ANALISE_20_40_CM_VALOR_ANALISE;
 
-    // Physical analyses
+    // Physical analyses (allows custom override)
     const hectares = alqueires * 2.42;
-    const numAnalisesFisicas = desejaAnaliseFisica
+    const suggestedFisicas = desejaAnaliseFisica
       ? Math.ceil(hectares / 50)
       : 0;
-    const totalFisicas = numAnalisesFisicas * VALOR_ANALISE_FISICA_UNITARIO;
+    const effectiveFisicas =
+      customNumFisicas !== undefined ? Math.max(0, customNumFisicas) : suggestedFisicas;
+    const totalFisicas = effectiveFisicas * VALOR_ANALISE_FISICA_UNITARIO;
 
-    const totalAnalises = numPontos * valorUnitarioAnalise + total20_40cm + totalFisicas;
+    // 0-20cm analyses cost: if user customized Completa/Macro mix, compute exact weighted cost
+    const hasCustomSurfaceMix = customNumCompleta !== undefined || customNumMacro !== undefined;
+    const effectiveCompletaForCost =
+      customNumCompleta !== undefined ? Math.max(0, customNumCompleta) : Math.max(0, numPontos - (customNumMacro ?? 0));
+    const effectiveMacroForCost =
+      customNumMacro !== undefined ? Math.max(0, customNumMacro) : Math.max(0, numPontos - effectiveCompletaForCost);
+    const effectiveSurfacePoints = hasCustomSurfaceMix
+      ? effectiveCompletaForCost + effectiveMacroForCost
+      : numPontos;
+
+    const totalSuperficialAnalises = hasCustomSurfaceMix
+      ? effectiveCompletaForCost * valorUnitarioAnalise + effectiveMacroForCost * VALOR_ANALISE_NOVA_AREA
+      : numPontos * valorUnitarioAnalise;
+
+    const totalAnalises = totalSuperficialAnalises + total20_40cm + totalFisicas;
 
     // Excel B7: Theoretical unit value of analyses including subsuperficial and physical
     const valorTeoricoAnaliseUnit =
-      valorUnitarioAnalise + (numPontos > 0 ? (total20_40cm + totalFisicas) / numPontos : 0);
+      effectiveSurfacePoints > 0
+        ? totalAnalises / effectiveSurfacePoints
+        : valorUnitarioAnalise;
 
     // Total calculation: Excel B8 compares area method vs point method
-    // In LucasRafael.xlsm (2026):
-    // IF((B5*B12 + B6*B7)*D10 > ((B6+B23)*'BANCO DE DADOS'!B8*0.4 + (B6+B23)*B7*0.7)*D10,
-    //    (B5*B12 + B6*B7)*D10,
-    //    ((B23+B6)*0.4*'BANCO DE DADOS'!B8 + (B6+B23)*B7*0.7)*D10)
     const metodo1 = (totalServicoAlq + totalAnalises) * jurosFactor;
     const metodo2 =
-      ((numPontos + numAnalises20_40cm) * VALOR_PONTO_CONFERE_COMPACTACAO * 0.4 +
-        (numPontos + numAnalises20_40cm) * valorTeoricoAnaliseUnit * 0.7) *
+      ((effectiveSurfacePoints + effective20_40cm) * VALOR_PONTO_CONFERE_COMPACTACAO * 0.4 +
+        (effectiveSurfacePoints + effective20_40cm) * valorTeoricoAnaliseUnit * 0.7) *
       jurosFactor;
+
+    const numAnalises20_40cm = suggested20_40cm;
+    const numAnalisesFisicas = suggestedFisicas;
 
     const valorTotalSugerido = alqueires > 0 ? Math.max(metodo1, metodo2) : 0;
 

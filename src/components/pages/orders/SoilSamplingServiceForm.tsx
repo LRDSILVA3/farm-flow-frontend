@@ -178,6 +178,13 @@ export const SoilSamplingServiceForm: React.FC<SoilSamplingServiceFormProps> = (
           ? (alq <= 0 ? 0 : alq < 5 ? Math.floor(alq) + 1 : alq < 10 ? Math.floor((alq * 2.42) / 2.5) + 1 : Math.floor((alq * 2.42) / 3) + 1)
           : numPontos;
 
+      const parseCustomNum = (val: number | string | null): number | undefined => {
+        if (val === null) return undefined;
+        if (val === '') return 0;
+        const n = typeof val === 'number' ? val : parseInt(val, 10);
+        return isNaN(n) ? undefined : Math.max(0, n);
+      };
+
       const result = soilSamplingService.calculate({
         isReanalise,
         comNotaFiscal,
@@ -192,6 +199,10 @@ export const SoilSamplingServiceForm: React.FC<SoilSamplingServiceFormProps> = (
         descontoManual: descontoManual === null ? undefined : descontoManual,
         descontoPercentualManual: descontoPercentualManual === null ? undefined : descontoPercentualManual,
         valorFechadoManual: valorFechadoManual === null ? undefined : valorFechadoManual,
+        customNumCompleta: parseCustomNum(customNumCompleta),
+        customNumMacro: parseCustomNum(customNumMacro),
+        customNum20_40cm: parseCustomNum(customNum20_40),
+        customNumFisicas: parseCustomNum(customNumFisicas),
       });
 
       setCalculationResult(result);
@@ -216,6 +227,10 @@ export const SoilSamplingServiceForm: React.FC<SoilSamplingServiceFormProps> = (
     descontoManual,
     descontoPercentualManual,
     valorFechadoManual,
+    customNumCompleta,
+    customNumMacro,
+    customNum20_40,
+    customNumFisicas,
     soilSamplingService,
   ]);
 

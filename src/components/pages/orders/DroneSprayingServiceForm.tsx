@@ -19,12 +19,14 @@ import { cn } from '@/lib/utils';
 
 interface DroneSprayingServiceFormProps {
   initialAreaHa: number;
+  onAreaChange?: (areaHa: number) => void;
   onValuesChange: (calculatedValue: number) => void;
   onProductsChange?: (products: any[]) => void;
 }
 
 export const DroneSprayingServiceForm: React.FC<DroneSprayingServiceFormProps> = ({
   initialAreaHa,
+  onAreaChange,
   onValuesChange,
   onProductsChange,
 }) => {
@@ -73,8 +75,8 @@ export const DroneSprayingServiceForm: React.FC<DroneSprayingServiceFormProps> =
   }, [initialAreaHa]);
 
   useEffect(() => {
-    if (vencimentoServico && droneSprayingService) {
-      const formattedVencimento = format(vencimentoServico, 'dd/MM/yyyy');
+    if (droneSprayingService) {
+      const formattedVencimento = format(vencimentoServico || new Date(), 'dd/MM/yyyy');
 
       const result = droneSprayingService.calculate({
         areaHa: areaHa === null ? 0 : areaHa,
@@ -179,7 +181,12 @@ export const DroneSprayingServiceForm: React.FC<DroneSprayingServiceFormProps> =
             <DecimalInput
               id="pulve-area"
               value={areaHa}
-              onValueChange={(newHa) => setAreaHa(newHa)}
+              onValueChange={(newHa) => {
+                setAreaHa(newHa);
+                if (newHa !== null && onAreaChange) {
+                  onAreaChange(newHa);
+                }
+              }}
               placeholder="Ex: 50"
             />
             {areaHa && areaHa > 0 && (

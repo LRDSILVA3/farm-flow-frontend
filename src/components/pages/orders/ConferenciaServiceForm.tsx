@@ -117,8 +117,8 @@ export const ConferenciaServiceForm: React.FC<ConferenciaServiceFormProps> = ({
   }, [onProductsChange]);
 
   useEffect(() => {
-    if (vencimentoServico && conferenciaService) {
-      const formattedVencimento = format(vencimentoServico, 'dd/MM/yyyy');
+    if (conferenciaService) {
+      const formattedVencimento = format(vencimentoServico || new Date(), 'dd/MM/yyyy');
       const alqueiresToCalculate = isAllPlotsSelected ? totalFarmAlqueires : (alqueires === null ? 0 : alqueires);
       const totalAlqueiresToUse = Math.max(totalFarmAlqueires || 0, alqueiresToCalculate);
 
@@ -354,8 +354,14 @@ export const ConferenciaServiceForm: React.FC<ConferenciaServiceFormProps> = ({
               onAllPlotsSelectedChange(checked);
               if (checked) {
                 setAlqueires(totalFarmAlqueires);
+                if (onAreaChange && totalFarmAlqueires > 0) {
+                  onAreaChange(totalFarmAlqueires * 2.42);
+                }
               } else {
                 setAlqueires(initialAlqueires === 0 ? null : initialAlqueires);
+                if (onAreaChange && initialAlqueires > 0) {
+                  onAreaChange(initialAlqueires * 2.42);
+                }
               }
             }}
           />

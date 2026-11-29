@@ -602,6 +602,12 @@ export const OrderForm = ({
           {(activeSpecializedService === "Pulverização" || activeSpecializedService === "Pulverização com Drone") && (
             <DroneSprayingServiceForm
               initialAreaHa={parseFloat(formData.area) || 0}
+              onAreaChange={(areaHa) => {
+                const cur = parseFloat(formData.area || "0") || 0;
+                if (Math.abs(cur - areaHa) > 0.05) {
+                  onInputChange("area", areaHa.toFixed(2));
+                }
+              }}
               onValuesChange={handleValuesChange}
               onProductsChange={(products) => onInputChange("productsData", products)}
             />

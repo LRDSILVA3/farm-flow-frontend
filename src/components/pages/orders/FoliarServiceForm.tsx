@@ -112,8 +112,8 @@ export const FoliarServiceForm: React.FC<FoliarServiceFormProps> = ({
   }, [initialAlqueires]);
 
   useEffect(() => {
-    if (vencimentoServico && foliarService) {
-      const formattedVencimento = format(vencimentoServico, 'dd/MM/yyyy');
+    if (foliarService) {
+      const formattedVencimento = format(vencimentoServico || new Date(), 'dd/MM/yyyy');
       const alqToCalc = alqueires === null ? 0 : alqueires;
 
       const result = foliarService.calculate({

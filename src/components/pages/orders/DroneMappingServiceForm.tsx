@@ -56,8 +56,8 @@ export const DroneMappingServiceForm: React.FC<DroneMappingServiceFormProps> = (
   }, [initialAlqueires]);
 
   useEffect(() => {
-    if (vencimentoServico && droneMappingService) {
-      const formattedVencimento = format(vencimentoServico, 'dd/MM/yyyy');
+    if (droneMappingService) {
+      const formattedVencimento = format(vencimentoServico || new Date(), 'dd/MM/yyyy');
 
       const result = droneMappingService.calculate({
         alqueires: alqueires === null ? 0 : alqueires,

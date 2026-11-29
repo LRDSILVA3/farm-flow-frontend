@@ -44,8 +44,8 @@ export const CompactionServiceForm: React.FC<CompactionServiceFormProps> = ({
   }, [onProductsChange]);
 
   useEffect(() => {
-    if (vencimentoServico && compactionService) {
-      const formattedVencimento = format(vencimentoServico, 'dd/MM/yyyy');
+    if (compactionService) {
+      const formattedVencimento = format(vencimentoServico || new Date(), 'dd/MM/yyyy');
 
       const result = compactionService.calculate({
         numPontos: numPontos === null ? 0 : numPontos,
