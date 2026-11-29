@@ -21,6 +21,7 @@ interface SoilSamplingServiceFormProps {
   onValuesChange: (calculatedValue: number) => void;
   onAreaChange?: (areaHa: number) => void;
   onProductsChange?: (products: any[]) => void;
+  onDueDateChange?: (isoDate: string) => void;
 }
 
 export const SoilSamplingServiceForm: React.FC<SoilSamplingServiceFormProps> = ({
@@ -31,6 +32,7 @@ export const SoilSamplingServiceForm: React.FC<SoilSamplingServiceFormProps> = (
   onValuesChange,
   onAreaChange,
   onProductsChange,
+  onDueDateChange,
 }) => {
   const { costVariables, loading: loadingCostVariables } = useCostVariables();
 
@@ -101,6 +103,12 @@ export const SoilSamplingServiceForm: React.FC<SoilSamplingServiceFormProps> = (
   React.useEffect(() => {
     onAreaChangeRef.current = onAreaChange;
   }, [onAreaChange]);
+
+  useEffect(() => {
+    if (onDueDateChange) {
+      onDueDateChange(vencimentoServico ? format(vencimentoServico, 'yyyy-MM-dd') : '');
+    }
+  }, [vencimentoServico, onDueDateChange]);
 
   // Hidratar gabarito caso initialProducts seja alterado (apenas na edição de pedido existente)
   useEffect(() => {

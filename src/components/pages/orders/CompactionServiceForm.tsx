@@ -15,12 +15,14 @@ interface CompactionServiceFormProps {
   initialNumPontos: number;
   onValuesChange: (calculatedValue: number) => void;
   onProductsChange?: (products: any[]) => void;
+  onDueDateChange?: (isoDate: string) => void;
 }
 
 export const CompactionServiceForm: React.FC<CompactionServiceFormProps> = ({
   initialNumPontos,
   onValuesChange,
   onProductsChange,
+  onDueDateChange,
 }) => {
   const { costVariables, loading: loadingCostVariables } = useCostVariables();
 
@@ -42,6 +44,12 @@ export const CompactionServiceForm: React.FC<CompactionServiceFormProps> = ({
   React.useEffect(() => {
     onProductsChangeRef.current = onProductsChange;
   }, [onProductsChange]);
+
+  useEffect(() => {
+    if (onDueDateChange) {
+      onDueDateChange(vencimentoServico ? format(vencimentoServico, 'yyyy-MM-dd') : '');
+    }
+  }, [vencimentoServico, onDueDateChange]);
 
   useEffect(() => {
     if (compactionService) {

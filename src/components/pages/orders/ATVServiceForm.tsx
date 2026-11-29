@@ -25,6 +25,7 @@ interface ATVServiceFormProps {
   onAreaChange?: (areaHa: number) => void;
   onValuesChange: (calculatedValue: number) => void;
   onProductsChange?: (products: any[]) => void;
+  onDueDateChange?: (isoDate: string) => void;
 }
 
 const DEFAULT_ATV_PRODUCTS = [
@@ -47,6 +48,7 @@ export const ATVServiceForm: React.FC<ATVServiceFormProps> = ({
   onAreaChange,
   onValuesChange,
   onProductsChange,
+  onDueDateChange,
 }) => {
   const { costVariables, loading: loadingCostVariables } = useCostVariables();
   const { products: systemProducts } = useProducts();
@@ -150,6 +152,12 @@ export const ATVServiceForm: React.FC<ATVServiceFormProps> = ({
   React.useEffect(() => {
     onProductsChangeRef.current = onProductsChange;
   }, [onProductsChange]);
+
+  useEffect(() => {
+    if (onDueDateChange) {
+      onDueDateChange(vencimentoServico ? format(vencimentoServico, 'yyyy-MM-dd') : '');
+    }
+  }, [vencimentoServico, onDueDateChange]);
 
   // Sincronizar itens quando talhões selecionados mudam no formulário pai
   useEffect(() => {

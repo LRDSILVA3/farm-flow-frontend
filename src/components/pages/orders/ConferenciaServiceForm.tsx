@@ -32,6 +32,7 @@ interface ConferenciaServiceFormProps {
   onValuesChange: (calculatedValue: number) => void;
   onAllPlotsSelectedChange: (selected: boolean) => void;
   onProductsChange?: (products: any[]) => void;
+  onDueDateChange?: (isoDate: string) => void;
 }
 
 export const ConferenciaServiceForm: React.FC<ConferenciaServiceFormProps> = ({
@@ -44,6 +45,7 @@ export const ConferenciaServiceForm: React.FC<ConferenciaServiceFormProps> = ({
   onValuesChange,
   onAllPlotsSelectedChange,
   onProductsChange,
+  onDueDateChange,
 }) => {
   const { costVariables, loading: loadingCostVariables } = useCostVariables();
 
@@ -115,6 +117,12 @@ export const ConferenciaServiceForm: React.FC<ConferenciaServiceFormProps> = ({
   React.useEffect(() => {
     onProductsChangeRef.current = onProductsChange;
   }, [onProductsChange]);
+
+  useEffect(() => {
+    if (onDueDateChange) {
+      onDueDateChange(vencimentoServico ? format(vencimentoServico, 'yyyy-MM-dd') : '');
+    }
+  }, [vencimentoServico, onDueDateChange]);
 
   useEffect(() => {
     if (conferenciaService) {

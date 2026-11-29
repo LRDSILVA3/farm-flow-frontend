@@ -158,10 +158,13 @@ export const OrderForm = ({
     return null;
   }, [formData.type, formData.serviceName]);
 
+  const [serviceDueDate, setServiceDueDate] = React.useState<string>("");
+
   React.useEffect(() => {
     if (!open) {
       setSelectedPlotIds(["todos"]);
       setIsConferenciaAllPlotsSelected(false);
+      setServiceDueDate("");
     } else if (editingOrder && (editingOrder as any).plots && Array.isArray((editingOrder as any).plots)) {
       setSelectedPlotIds((editingOrder as any).plots.map((p: any) => p.id || p));
     }
@@ -506,6 +509,7 @@ export const OrderForm = ({
               onValuesChange={handleValuesChange}
               onAllPlotsSelectedChange={setIsConferenciaAllPlotsSelected}
               onProductsChange={(products) => onInputChange("productsData", products)}
+              onDueDateChange={setServiceDueDate}
             />
           )}
 
@@ -530,6 +534,7 @@ export const OrderForm = ({
               }}
               onValuesChange={handleValuesChange}
               onProductsChange={(products) => onInputChange("productsData", products)}
+              onDueDateChange={setServiceDueDate}
             />
           )}
 
@@ -538,6 +543,7 @@ export const OrderForm = ({
               initialNumPontos={parseInt(formData.productsData?.[0]?.quantity?.toString() || "4")}
               onValuesChange={handleValuesChange}
               onProductsChange={(products) => onInputChange("productsData", products)}
+              onDueDateChange={setServiceDueDate}
             />
           )}
 
@@ -552,6 +558,7 @@ export const OrderForm = ({
               }}
               onValuesChange={handleValuesChange}
               onProductsChange={(products) => onInputChange("productsData", products)}
+              onDueDateChange={setServiceDueDate}
             />
           )}
 
@@ -570,6 +577,7 @@ export const OrderForm = ({
               onPlotsChange={(updatedPlots) => onInputChange("plots", updatedPlots)}
               onValuesChange={handleValuesChange}
               onProductsChange={(products) => onInputChange("productsData", products)}
+              onDueDateChange={setServiceDueDate}
             />
           )}
 
@@ -597,6 +605,7 @@ export const OrderForm = ({
                 }
               }}
               onProductsChange={(products) => onInputChange("productsData", products)}
+              onDueDateChange={setServiceDueDate}
             />
           )}
 
@@ -611,6 +620,7 @@ export const OrderForm = ({
               }}
               onValuesChange={handleValuesChange}
               onProductsChange={(products) => onInputChange("productsData", products)}
+              onDueDateChange={setServiceDueDate}
             />
           )}
 
@@ -676,6 +686,7 @@ export const OrderForm = ({
                       .replace(",", ".")
                   ) || 0
                 }
+                defaultDueDate={serviceDueDate || undefined}
                 serviceName={formData.serviceName || formData.type || "Serviço"}
                 paymentSchedules={(formData as any).paymentSchedules || []}
                 onPaymentSchedulesChange={(payScheds) => onInputChange("paymentSchedules", payScheds)}

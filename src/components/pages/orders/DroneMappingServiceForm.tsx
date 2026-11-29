@@ -18,6 +18,7 @@ interface DroneMappingServiceFormProps {
   onAreaChange?: (areaHa: number) => void;
   onValuesChange: (calculatedValue: number) => void;
   onProductsChange?: (products: any[]) => void;
+  onDueDateChange?: (isoDate: string) => void;
 }
 
 export const DroneMappingServiceForm: React.FC<DroneMappingServiceFormProps> = ({
@@ -25,6 +26,7 @@ export const DroneMappingServiceForm: React.FC<DroneMappingServiceFormProps> = (
   onAreaChange,
   onValuesChange,
   onProductsChange,
+  onDueDateChange,
 }) => {
   const { costVariables, loading: loadingCostVariables } = useCostVariables();
 
@@ -50,6 +52,12 @@ export const DroneMappingServiceForm: React.FC<DroneMappingServiceFormProps> = (
   React.useEffect(() => {
     onProductsChangeRef.current = onProductsChange;
   }, [onProductsChange]);
+
+  useEffect(() => {
+    if (onDueDateChange) {
+      onDueDateChange(vencimentoServico ? format(vencimentoServico, 'yyyy-MM-dd') : '');
+    }
+  }, [vencimentoServico, onDueDateChange]);
 
   useEffect(() => {
     setAlqueires(initialAlqueires === 0 ? null : initialAlqueires);

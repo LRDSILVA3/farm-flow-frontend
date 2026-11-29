@@ -22,6 +22,7 @@ interface DroneSprayingServiceFormProps {
   onAreaChange?: (areaHa: number) => void;
   onValuesChange: (calculatedValue: number) => void;
   onProductsChange?: (products: any[]) => void;
+  onDueDateChange?: (isoDate: string) => void;
 }
 
 export const DroneSprayingServiceForm: React.FC<DroneSprayingServiceFormProps> = ({
@@ -29,6 +30,7 @@ export const DroneSprayingServiceForm: React.FC<DroneSprayingServiceFormProps> =
   onAreaChange,
   onValuesChange,
   onProductsChange,
+  onDueDateChange,
 }) => {
   const { costVariables, loading: loadingCostVariables } = useCostVariables();
   const { products: systemProducts } = useProducts();
@@ -73,6 +75,12 @@ export const DroneSprayingServiceForm: React.FC<DroneSprayingServiceFormProps> =
   useEffect(() => {
     setAreaHa(initialAreaHa === 0 ? null : initialAreaHa);
   }, [initialAreaHa]);
+
+  useEffect(() => {
+    if (onDueDateChange) {
+      onDueDateChange(vencimentoServico ? format(vencimentoServico, 'yyyy-MM-dd') : '');
+    }
+  }, [vencimentoServico, onDueDateChange]);
 
   useEffect(() => {
     if (droneSprayingService) {

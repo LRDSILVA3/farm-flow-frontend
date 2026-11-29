@@ -14,6 +14,7 @@ type PaymentPlanMode = 'avista' | '2x' | '3x' | 'entrada_30' | 'personalizado';
 interface PlannedPaymentSchedulesSectionProps {
   totalValue: number;
   serviceName?: string;
+  defaultDueDate?: string;
   paymentSchedules: OrderPaymentSchedule[];
   onPaymentSchedulesChange: (schedules: OrderPaymentSchedule[]) => void;
   disabled?: boolean;
@@ -86,6 +87,7 @@ const generateInstallments = (
 
 export const PlannedPaymentSchedulesSection: React.FC<PlannedPaymentSchedulesSectionProps> = ({
   totalValue,
+  defaultDueDate,
   paymentSchedules = [],
   onPaymentSchedulesChange,
   disabled = false,
@@ -105,8 +107,21 @@ export const PlannedPaymentSchedulesSection: React.FC<PlannedPaymentSchedulesSec
       const raw = String(paymentSchedules[0].dueDate);
       return raw.includes('T') ? raw.split('T')[0] : raw;
     }
-    return addDaysISO(getLocalDateISO(), 30);
+    return defaultDueDate || addDaysISO(getLocalDateISO(), 30);
   });
+
+  // Sincroniza automaticamente o 1º vencimento quando o usuário altera "Vencimento do serviço" no cálculo
+  const lastDefaultDueDateRef = useRef<string | undefined>(defaultDueDate);
+  useEffect(() => {
+    if (defaultDueDate && defaultDueDate !== lastDefaultDueDateRef.current) {
+      lastDefaultDueDateRef.current = defaultDueDate;
+      setFirstDueDate(defaultDueDate);
+      // Ao alterar o vencimento do serviço (que recalcula os juros do pedido), resincroniza o cronograma se não estiver travado em modo personalizado
+      if (planMode !== 'personalizado') {
+        setIsCustomized(false);
+      }
+    }
+  }, [defaultDueDate, planMode]);
 
   const [isCustomized, setIsCustomized] = useState<boolean>(
     Boolean(Array.isArray(paymentSchedules) && paymentSchedules.length > 0)
@@ -259,6 +274,11 @@ export const PlannedPaymentSchedulesSection: React.FC<PlannedPaymentSchedulesSec
               <Badge variant="outline" className="bg-blue-50 text-blue-700 border-blue-200 text-[10px] py-0">
                 {items.length} {items.length === 1 ? 'parcela' : 'parcelas'}
               </Badge>
+              {defaultDueDate && firstDueDate === defaultDueDate && (
+                <Badge variant="outline" className="bg-emerald-50 text-emerald-700 border-emerald-200 text-[10px] py-0">
+                  Sincronizado c/ Vencimento do Serviço
+                </Badge>
+              )}
             </h4>
             <p className="text-[11px] text-muted-foreground">
               Defina as datas prévias de vencimento e parcelas. O pedido já nasce integrado ao Financeiro.
