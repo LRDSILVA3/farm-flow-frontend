@@ -672,52 +672,6 @@ export const SchedulePage = () => {
     };
   }, [filteredExecutions]);
 
-  // Visualização por Área / Talhão agrupada (Ponto 5)
-  const plotGroupedData = useMemo(() => {
-    const farmMap: Record<string, {
-      farmName: string;
-      clientName: string;
-      plots: Record<string, {
-        plotId: string;
-        plotName: string;
-        plotArea: number;
-        executions: Execution[];
-      }>;
-    }> = {};
-
-    filteredExecutions.forEach((exec) => {
-      const farmKey = exec.farmName || "Fazenda Geral";
-      if (!farmMap[farmKey]) {
-        farmMap[farmKey] = {
-          farmName: farmKey,
-          clientName: exec.clientName,
-          plots: {},
-        };
-      }
-
-      const execPlots = Array.isArray(exec.plots) && exec.plots.length > 0
-        ? exec.plots
-        : [{ id: "geral", name: "Área Consolidada / Geral", area: exec.area }];
-
-      execPlots.forEach((p: any) => {
-        const plotName = p.name || "Talhão Geral";
-        if (!farmMap[farmKey].plots[plotName]) {
-          farmMap[farmKey].plots[plotName] = {
-            plotId: p.id || plotName,
-            plotName,
-            plotArea: parseFloat(p.area) || parseFloat(exec.area) || 0,
-            executions: [],
-          };
-        }
-        if (!farmMap[farmKey].plots[plotName].executions.some(e => e.id === exec.id)) {
-          farmMap[farmKey].plots[plotName].executions.push(exec);
-        }
-      });
-    });
-
-    return Object.values(farmMap);
-  }, [filteredExecutions]);
-
   // Lista operacional de linhas desmembradas por Área / Talhão (Ponto 5)
   const plotRows = useMemo(() => {
     const rows: Array<{
@@ -734,22 +688,28 @@ export const SchedulePage = () => {
     }> = [];
 
     filteredExecutions.forEach((exec) => {
-      const rawPlots = exec.rawOrder?.plots;
+      const rawPlots = Array.isArray(exec.rawOrder?.plots)
+        ? exec.rawOrder.plots.filter((p: any) => p !== null && p !== undefined)
+        : [];
       const totalOrdArea = parseFloat(exec.area) || 0;
       const totalOrdExec = (exec.partialExecutions || []).reduce(
-        (sum, p) => sum + (parseFloat(p.executedArea) || 0),
+        (sum, p) => sum + (parseFloat(p?.executedArea) || 0),
         0
       );
 
       let pList: Array<{ id: string; name: string; area: number }> = [];
-      if (Array.isArray(rawPlots) && rawPlots.length > 0) {
+      if (rawPlots.length > 0) {
         pList = rawPlots.map((p: any, idx: number) => {
-          const name = typeof p === 'string' ? p : (p.name || p.id || `Talhão ${idx + 1}`);
-          const pArea = typeof p === 'object' && p.area && Number(p.area) > 0
-            ? Number(p.area)
-            : (totalOrdArea > 0 ? totalOrdArea / rawPlots.length : 0);
+          const name =
+            typeof p === 'string' || typeof p === 'number'
+              ? String(p)
+              : String(p?.name || p?.id || `Talhão ${idx + 1}`);
+          const pArea =
+            typeof p === 'object' && p !== null && p.area && Number(p.area) > 0
+              ? Number(p.area)
+              : (totalOrdArea > 0 ? totalOrdArea / rawPlots.length : 0);
           return {
-            id: typeof p === 'object' && p.id ? String(p.id) : `plot-${idx}`,
+            id: typeof p === 'object' && p !== null && p.id ? String(p.id) : `plot-${idx}`,
             name,
             area: pArea,
           };
@@ -763,11 +723,12 @@ export const SchedulePage = () => {
       }
 
       pList.forEach((plot, pIdx) => {
+        const plotNameNorm = String(plot.name || '').toLowerCase().trim();
         const splitsForPlot = (exec.partialExecutions || [])
-          .flatMap((pe) => pe.splits || [])
-          .filter((s) => s.plotName && s.plotName.toLowerCase().trim() === plot.name.toLowerCase().trim());
+          .flatMap((pe) => (Array.isArray(pe?.splits) ? pe.splits : []))
+          .filter((s) => s && s.plotName !== undefined && s.plotName !== null && String(s.plotName).toLowerCase().trim() === plotNameNorm);
 
-        let plotExec = splitsForPlot.reduce((s, item) => s + (item.areaHa || 0), 0);
+        let plotExec = splitsForPlot.reduce((s, item) => s + (Number(item?.areaHa) || 0), 0);
 
         if (plotExec === 0) {
           if (pList.length === 1) {
@@ -782,7 +743,7 @@ export const SchedulePage = () => {
         const percent = plotArea > 0 ? Math.min(100, Math.round((plotExec / plotArea) * 100)) : (totalOrdExec > 0 ? 100 : 0);
 
         const schedForPlot = (exec.schedules || []).find(
-          (s: any) => s.plotName && s.plotName.toLowerCase().trim() === plot.name.toLowerCase().trim()
+          (s: any) => s && s.plotName !== undefined && s.plotName !== null && String(s.plotName).toLowerCase().trim() === plotNameNorm
         );
         const schedDate = schedForPlot?.scheduledDate || schedForPlot?.date || exec.scheduledDate;
 
