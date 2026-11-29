@@ -174,7 +174,7 @@ export const ProductOrderForm: React.FC<ProductOrderFormProps> = ({
 
   // Calcula desconto em reais
   const valorDescontoEfetivo = useMemo(() => {
-    const raw = parseFloat(descontoInput) || 0;
+    const raw = parseFloat(String(descontoInput || '').replace(',', '.')) || 0;
     if (raw <= 0) return 0;
     if (descontoTipo === "%") {
       return (subtotal * Math.min(100, raw)) / 100;

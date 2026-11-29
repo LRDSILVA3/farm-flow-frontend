@@ -717,7 +717,7 @@ export const SchedulePage = () => {
       } else {
         pList = [{
           id: 'geral',
-          name: 'Área Geral / Consolidada',
+          name: exec.type === 'Produto' ? 'Entrega / Retirada de Produtos' : 'Área Geral / Consolidada',
           area: totalOrdArea,
         }];
       }
