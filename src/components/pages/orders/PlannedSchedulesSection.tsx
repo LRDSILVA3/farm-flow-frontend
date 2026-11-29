@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -69,9 +69,22 @@ export const PlannedSchedulesSection: React.FC<PlannedSchedulesSectionProps> = (
 
   // Estado interno das linhas de agendamento por talhão
   const [scheduleRows, setScheduleRows] = useState<PlotScheduleRow[]>([]);
+  const lastSignatureRef = useRef<string>('');
 
-  // Sincroniza quando os talhões ou agendamentos iniciais mudam
+  const plotsSignature = useMemo(
+    () =>
+      JSON.stringify({
+        serviceName,
+        plots: normalizedPlots.map((p) => ({ id: p.id, name: p.name, areaHa: Number(p.areaHa.toFixed(2)) })),
+      }),
+    [normalizedPlots, serviceName]
+  );
+
+  // Sincroniza quando a lista de talhões ou serviço realmente muda (sem causar loop de re-render)
   useEffect(() => {
+    if (lastSignatureRef.current === plotsSignature) return;
+    lastSignatureRef.current = plotsSignature;
+
     const existingMap = new Map<string, any>();
     if (Array.isArray(schedules)) {
       schedules.forEach((s) => {
@@ -82,7 +95,9 @@ export const PlannedSchedulesSection: React.FC<PlannedSchedulesSectionProps> = (
 
     const today = getLocalDateISO();
     const rows: PlotScheduleRow[] = normalizedPlots.map((p, idx) => {
-      const match = existingMap.get(p.name.toLowerCase().trim()) || (schedules.length === 1 && normalizedPlots.length === 1 ? schedules[0] : null);
+      const match =
+        existingMap.get(p.name.toLowerCase().trim()) ||
+        (schedules.length === 1 && normalizedPlots.length === 1 ? schedules[0] : null);
       const rawDate = match?.scheduledDate || match?.date;
       const initialDate = rawDate ? (rawDate.includes('T') ? rawDate.split('T')[0] : rawDate) : today;
       const initialDesc = match?.description || `${serviceName || 'Serviço'} - ${p.name}`;
@@ -99,22 +114,19 @@ export const PlannedSchedulesSection: React.FC<PlannedSchedulesSectionProps> = (
 
     setScheduleRows(rows);
 
-    // Se ainda não existiam schedules cadastrados no pedido, já propaga os gerados
-    if (!Array.isArray(schedules) || schedules.length === 0) {
-      const generated = rows.map((r, rIdx) => ({
-        id: `sched-auto-${Date.now()}-${rIdx}`,
-        scheduledDate: r.scheduledDate,
-        date: r.scheduledDate,
-        plotId: r.plotId,
-        plotName: r.plotName,
-        plotNames: [r.plotName],
-        description: r.description,
-        status: 'Agendado',
-        createdAt: today,
-      }));
-      onSchedulesChange(generated);
-    }
-  }, [normalizedPlots, serviceName]);
+    const generated = rows.map((r, rIdx) => ({
+      id: r.id || `sched-auto-${Date.now()}-${rIdx}`,
+      scheduledDate: r.scheduledDate,
+      date: r.scheduledDate,
+      plotId: r.plotId,
+      plotName: r.plotName,
+      plotNames: [r.plotName],
+      description: r.description,
+      status: 'Agendado',
+      createdAt: today,
+    }));
+    onSchedulesChange(generated);
+  }, [plotsSignature]);
 
   const emitSchedules = (updatedRows: PlotScheduleRow[]) => {
     setScheduleRows(updatedRows);

@@ -200,6 +200,8 @@ const AnalisesPrincipalPage = () => {
       case "físico":
       case "fisico":
         return <Badge variant="outline" className="bg-amber-50 text-amber-800 border-amber-300 text-[11px] font-medium">🪨 Físico</Badge>;
+      case "outro":
+        return <Badge variant="outline" className="bg-slate-100 text-slate-700 border-slate-300 text-[11px] font-medium">📦 Outro</Badge>;
       default:
         return <Badge variant="outline" className="bg-amber-100/70 text-amber-900 border-amber-300 text-[11px] font-medium">🌱 Solo</Badge>;
     }
@@ -293,20 +295,29 @@ const AnalisesPrincipalPage = () => {
     try {
       setLoading(true);
       await Promise.all(
-        itemsToCreate.map(item =>
-          api.post('/analyses', {
+        itemsToCreate.map(item => {
+          const inferredMaterial = /foliar/i.test(item.type)
+            ? 'Foliar'
+            : /bioas|biol/i.test(item.type)
+            ? 'Biológico'
+            : /f[ií]sic|textur|granulo/i.test(item.type)
+            ? 'Físico'
+            : 'Solo';
+          return api.post('/analyses', {
             type: item.type,
+            material: inferredMaterial,
             farm_id: batchFarmId || null,
             status: batchStatus,
             date: batchSendDate,
             results: {
               collaborator: batchCollaborator,
               quantity: item.quantity,
+              material: inferredMaterial,
               clientName: selectedClient?.name || "Produtor Rural",
               farmName: selectedFarm?.name || "Fazenda",
             }
-          })
-        )
+          });
+        })
       );
 
       toast({

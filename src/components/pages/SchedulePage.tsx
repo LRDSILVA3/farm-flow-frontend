@@ -99,10 +99,14 @@ interface Execution {
   city?: string;
   state?: string;
   serviceName: string;
+  type?: string;
   area: string;
   value?: string;
   numericValue?: number;
   scheduledDate: string;
+  schedules?: any[];
+  plots?: any[];
+  createdAt?: string;
   equipmentNames: string[];
   collaborators: string[];
   status: string;
@@ -116,6 +120,33 @@ interface Execution {
 }
 
 const statusOptions = ["Todos", "Pendente", "Agendado", "Em Andamento", "Concluído", "Cancelado"];
+
+const getStatusBadge = (status: string): string => {
+  switch ((status || "").toLowerCase()) {
+    case "concluído":
+    case "concluido":
+      return "bg-emerald-100 text-emerald-800 border-emerald-200";
+    case "em andamento":
+    case "aprovado":
+      return "bg-blue-100 text-blue-800 border-blue-200";
+    case "agendado":
+      return "bg-purple-100 text-purple-800 border-purple-200";
+    case "cancelado":
+      return "bg-red-100 text-red-800 border-red-200";
+    default:
+      return "bg-amber-100 text-amber-800 border-amber-200";
+  }
+};
+
+const formatDate = (raw?: string): string => {
+  if (!raw) return "—";
+  const clean = raw.includes("T") ? raw.split("T")[0] : raw;
+  const parts = clean.split("-");
+  if (parts.length === 3) {
+    return `${parts[2]}/${parts[1]}/${parts[0]}`;
+  }
+  return clean;
+};
 
 // Componente para seleção múltipla com chips / badges
 interface MultiSelectChipsProps {
@@ -455,10 +486,14 @@ export const SchedulePage = () => {
             city: o.farm?.city || o.city || "-",
             state: o.farm?.state || o.state || "-",
             serviceName: formatServiceName(o.service_name || o.service || o.type || "Serviço Geral"),
+            type: o.type || "",
             area: (o.area !== null && o.area !== undefined) ? String(o.area) : "0",
             value: o.value ? String(o.value) : "0",
             numericValue: typeof o.value === 'number' ? o.value : (parseFloat(String(o.value || "0").replace(/[^0-9.]/g, '')) || 0),
             scheduledDate: latestSchedule?.date || latestSchedule?.scheduledDate || (o.created_at ? o.created_at.split('T')[0] : ""),
+            schedules: rawSchedules,
+            plots: Array.isArray(o.plots) ? o.plots : [],
+            createdAt: o.created_at || o.createdAt || "",
             equipmentNames: Array.isArray(latestSchedule?.equipmentNames) ? latestSchedule.equipmentNames : (latestSchedule?.equipmentName ? [latestSchedule.equipmentName] : []),
             collaborators: Array.isArray(latestSchedule?.collaborators) ? latestSchedule.collaborators : (latestSchedule?.collaboratorName ? [latestSchedule.collaboratorName] : []),
             status: o.status || "Pendente",
@@ -2390,7 +2425,7 @@ export const SchedulePage = () => {
 
                 <div className="space-y-1">
                   <div className="flex justify-between text-xs font-medium">
-                    <span>{executedArea.toFixed(2)} / {totalArea.toFixed(2)} ha</span>
+                    <span>{formatArea(executedArea)} / {formatArea(totalArea)}</span>
                     <span className="font-bold text-primary">{percent}%</span>
                   </div>
                   <Progress value={percent} className="h-1.5" />
@@ -2611,7 +2646,7 @@ export const SchedulePage = () => {
                         <TableCell className="px-2.5 py-3">
                           <div className="space-y-1 min-w-[115px] max-w-[135px]">
                             <div className="flex justify-between text-[11px] font-medium gap-1">
-                              <span className="whitespace-nowrap">{executedArea.toFixed(1)} / {totalArea.toFixed(1)} ha</span>
+                              <span className="whitespace-nowrap">{formatArea(executedArea)} / {formatArea(totalArea)}</span>
                               <span className="font-bold text-primary">{percent}%</span>
                             </div>
                             <Progress value={percent} className="h-1.5" />

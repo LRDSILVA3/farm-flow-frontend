@@ -15,12 +15,28 @@ export function useAreaUnit(screenKey: string, defaultUnit: AreaUnit = 'ha') {
     return defaultUnit;
   });
 
+  useEffect(() => {
+    const handleSync = (e: Event) => {
+      const custom = e as CustomEvent<{ key: string; unit: AreaUnit }>;
+      if (custom.detail?.key === fullKey && (custom.detail.unit === 'ha' || custom.detail.unit === 'alq')) {
+        setUnitState(custom.detail.unit);
+      }
+    };
+    window.addEventListener('farmflow-area-unit-changed', handleSync);
+    return () => window.removeEventListener('farmflow-area-unit-changed', handleSync);
+  }, [fullKey]);
+
   const setUnit = useCallback(
     (newUnit: AreaUnit) => {
       setUnitState(newUnit);
       try {
         localStorage.setItem(fullKey, newUnit);
       } catch {}
+      window.dispatchEvent(
+        new CustomEvent('farmflow-area-unit-changed', {
+          detail: { key: fullKey, unit: newUnit },
+        })
+      );
     },
     [fullKey]
   );

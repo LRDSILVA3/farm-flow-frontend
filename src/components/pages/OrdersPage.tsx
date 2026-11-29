@@ -228,7 +228,7 @@ const OrdersPage = () => {
       const to = dateTo ? dateTo : "2099-12-31";
 
       if (dateTypeFilter === "created") {
-        const rawDate = order.createdAt || order.date || "";
+        const rawDate = order.createdAt || (order as any).date || "";
         const clean = typeof rawDate === "string" ? rawDate.split("T")[0] : "";
         if (!clean) return true;
         return clean >= from && clean <= to;
