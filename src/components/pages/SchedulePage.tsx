@@ -1344,7 +1344,7 @@ export const SchedulePage = () => {
       (execution.partialExecutions && execution.partialExecutions.length > 0 && (execution.status || "").toLowerCase() !== "concluído");
     setIncludeAnalysesPartialMode(isOrderPartial);
     setLoadingIncludeAnalyses(true);
-    setAnalysesModalTab("new");
+    setAnalysesModalTab("history");
     setIsIncludeAnalysesModalOpen(true);
 
     // Busca análises já importadas anteriormente para este pedido (controle de saldo parcial)
@@ -3322,14 +3322,44 @@ export const SchedulePage = () => {
 
       {/* MODAL 3: INCLUIR ANÁLISES RECOMENDADAS DA PLANILHA (COM SUPORTE A SERVIÇO PARCIAL) */}
       <Dialog open={isIncludeAnalysesModalOpen} onOpenChange={setIsIncludeAnalysesModalOpen}>
-        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto p-4 sm:p-6">
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
-              <FlaskConical className="h-5 w-5 text-indigo-600" />
-              Importar Análises do Serviço
-            </DialogTitle>
+        <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto p-4 sm:p-6">
+          <DialogHeader className="border-b pb-3">
+            <div className="flex items-center justify-between w-full flex-wrap gap-2">
+              <DialogTitle className="flex items-center gap-2 text-base font-bold text-foreground">
+                <FlaskConical className="h-5 w-5 text-indigo-600" />
+                Análises Laboratoriais do Serviço
+              </DialogTitle>
+              {selectedExecution && (() => {
+                const totalAlreadyImported = recommendedAnalysesList.reduce((s, i) => s + i.alreadyImportedQty, 0);
+                return (
+                  <Button
+                    type="button"
+                    size="sm"
+                    onClick={() => setAnalysesModalTab(analysesModalTab === "new" ? "history" : "new")}
+                    className={cn(
+                      "h-8 text-xs gap-1.5 font-medium transition-colors",
+                      analysesModalTab === "new"
+                        ? "bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300"
+                        : "bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm"
+                    )}
+                  >
+                    {analysesModalTab === "new" ? (
+                      <>
+                        <FlaskConical className="h-3.5 w-3.5" />
+                        <span>Ver Já Enviadas ({totalAlreadyImported})</span>
+                      </>
+                    ) : (
+                      <>
+                        <Plus className="h-3.5 w-3.5" />
+                        <span>+ Incluir Novas Análises</span>
+                      </>
+                    )}
+                  </Button>
+                );
+              })()}
+            </div>
             <DialogDescription className="sr-only">
-              Confirmar e lançar análises laboratoriais recomendadas para o pedido, com suporte a envio parcial por etapa e talhão
+              Consultar análises já enviadas ao laboratório e lançar novas remessas de amostras para o serviço.
             </DialogDescription>
           </DialogHeader>
 
@@ -3356,11 +3386,11 @@ export const SchedulePage = () => {
                       {selectedExecution.status}
                     </Badge>
                   </div>
-                  <div className="flex items-center justify-between text-[11px] text-muted-foreground">
+                  <div className="flex items-center justify-between text-[11px] text-muted-foreground flex-wrap gap-1">
                     <span>
-                      Contratado: <strong>{totalContracted}</strong> • Já importado: <strong>{totalAlreadyImported}</strong>
+                      Contratado: <strong>{totalContracted}</strong> • Já enviado ao lab: <strong className="text-indigo-700">{totalAlreadyImported}</strong>
                     </span>
-                    <span className="font-semibold text-indigo-700">
+                    <span className="font-semibold text-emerald-700">
                       Saldo restante: {totalRemaining} amostras
                     </span>
                   </div>
@@ -3368,20 +3398,41 @@ export const SchedulePage = () => {
 
                 <Tabs value={analysesModalTab} onValueChange={setAnalysesModalTab} className="w-full">
                   <TabsList className="grid grid-cols-2 w-full mb-3">
-                    <TabsTrigger value="new" className="text-xs">
-                      Lançar / Enviar Amostras
-                    </TabsTrigger>
-                    <TabsTrigger value="history" className="text-xs flex items-center gap-1.5">
-                      <span>Histórico de Envios</span>
+                    <TabsTrigger value="history" className="text-xs flex items-center justify-center gap-1.5">
+                      <FlaskConical className="h-3.5 w-3.5 text-indigo-600" />
+                      <span>Análises Já Enviadas</span>
                       {totalAlreadyImported > 0 && (
-                        <Badge variant="secondary" className="text-[10px] py-0 px-1.5 bg-indigo-100 text-indigo-800">
+                        <Badge variant="secondary" className="text-[10px] py-0 px-1.5 bg-indigo-100 text-indigo-800 font-bold">
                           {totalAlreadyImported}
+                        </Badge>
+                      )}
+                    </TabsTrigger>
+                    <TabsTrigger value="new" className="text-xs flex items-center justify-center gap-1.5">
+                      <Plus className="h-3.5 w-3.5 text-emerald-600" />
+                      <span>+ Incluir Novas Análises</span>
+                      {totalRemaining > 0 && (
+                        <Badge variant="outline" className="text-[10px] py-0 px-1.5 bg-emerald-50 text-emerald-700 border-emerald-300">
+                          Saldo: {totalRemaining}
                         </Badge>
                       )}
                     </TabsTrigger>
                   </TabsList>
 
                   <TabsContent value="new" className="space-y-4 mt-0">
+                    <div className="flex items-center justify-between pb-1">
+                      <span className="text-xs font-semibold text-foreground">
+                        Lançar remessa de amostras para o laboratório
+                      </span>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => setAnalysesModalTab("history")}
+                        className="h-7 text-xs text-indigo-600 hover:bg-indigo-50 gap-1"
+                      >
+                        ← Ver Já Enviadas ({totalAlreadyImported})
+                      </Button>
+                    </div>
                     {/* Controle de Importação Parcial (Etapa + Talhão) */}
                     <div className="p-3 rounded-md border bg-indigo-50/40 border-indigo-200/80 space-y-2.5">
                       <div className="flex items-center justify-between gap-2">
@@ -3641,29 +3692,51 @@ export const SchedulePage = () => {
 
                   <TabsContent value="history" className="space-y-3 mt-0">
                     {orderExistingAnalysesList.length === 0 ? (
-                      <div className="p-8 text-center border rounded-md bg-muted/20 space-y-2">
-                        <FlaskConical className="h-8 w-8 mx-auto text-muted-foreground/60" />
-                        <div className="text-sm font-semibold text-foreground">Nenhuma análise enviada ainda</div>
-                        <p className="text-xs text-muted-foreground max-w-sm mx-auto">
-                          As remessas já enviadas para o laboratório aparecerão detalhadas aqui. Utilize a aba "Lançar / Enviar Amostras" para cadastrar o primeiro lote.
+                      <div className="p-8 text-center border rounded-md bg-muted/20 space-y-3">
+                        <FlaskConical className="h-10 w-10 mx-auto text-indigo-400/80" />
+                        <div className="text-sm font-semibold text-foreground">Nenhuma análise enviada ao laboratório ainda</div>
+                        <p className="text-xs text-muted-foreground max-w-md mx-auto">
+                          Este serviço possui <strong>{totalContracted} amostras contratadas</strong> no pedido aguardando envio ao laboratório.
                         </p>
+                        <Button
+                          type="button"
+                          onClick={() => setAnalysesModalTab("new")}
+                          className="bg-indigo-600 hover:bg-indigo-700 text-white text-xs gap-1.5 shadow-sm mt-2"
+                        >
+                          <Plus className="h-4 w-4" />
+                          Incluir / Enviar Primeira Remessa ({totalContracted} amostras)
+                        </Button>
                       </div>
                     ) : (
                       <div className="space-y-3">
-                        <div className="flex items-center justify-between text-xs text-muted-foreground px-0.5">
-                          <span>Remessas registradas: <strong>{orderExistingAnalysesList.length}</strong></span>
-                          <span>Total enviado ao lab: <strong className="text-indigo-700 font-bold">{totalAlreadyImported} amostras</strong></span>
+                        <div className="flex items-center justify-between text-xs text-muted-foreground px-0.5 flex-wrap gap-2">
+                          <div className="flex items-center gap-2">
+                            <span>Remessas registradas: <strong className="text-foreground font-semibold">{orderExistingAnalysesList.length}</strong></span>
+                            <span>•</span>
+                            <span>Total enviado ao lab: <strong className="text-indigo-700 font-bold">{totalAlreadyImported} amostras</strong></span>
+                          </div>
+                          <Button
+                            type="button"
+                            size="sm"
+                            onClick={() => setAnalysesModalTab("new")}
+                            className="h-7 text-xs bg-indigo-600 hover:bg-indigo-700 text-white gap-1"
+                          >
+                            <Plus className="h-3 w-3" />
+                            Incluir Mais Análises
+                          </Button>
                         </div>
 
                         <div className="border rounded-md overflow-x-auto max-h-[350px] overflow-y-auto w-full">
-                          <Table className="text-xs w-full min-w-[500px]">
+                          <Table className="text-xs w-full min-w-[580px]">
                             <TableHeader className="bg-muted/40 sticky top-0">
                               <TableRow>
                                 <TableHead className="py-2">Data</TableHead>
                                 <TableHead className="py-2">Tipo / Exame</TableHead>
+                                <TableHead className="py-2">Laboratório</TableHead>
                                 <TableHead className="py-2 text-center">Qtd</TableHead>
                                 <TableHead className="py-2">Talhão</TableHead>
-                                <TableHead className="py-2">Status Lab</TableHead>
+                                <TableHead className="py-2">Nº OS Lab</TableHead>
+                                <TableHead className="py-2 text-right">Status Lab</TableHead>
                               </TableRow>
                             </TableHeader>
                             <TableBody>
@@ -3685,22 +3758,39 @@ export const SchedulePage = () => {
                                       {dateStr}
                                     </TableCell>
                                     <TableCell className="py-2 font-medium">
-                                      <div>{a.type}</div>
+                                      <div className="flex items-center gap-1.5 flex-wrap">
+                                        <span className="font-semibold text-foreground">{a.type}</span>
+                                        {a.material && (
+                                          <Badge variant="outline" className="text-[10px] py-0 px-1 bg-amber-50 text-amber-800 border-amber-300 font-normal">
+                                            {a.material}
+                                          </Badge>
+                                        )}
+                                      </div>
                                       {a.results?.financialTag && (
-                                        <span className="text-[10px] text-muted-foreground">
+                                        <span className="text-[10px] text-muted-foreground block">
                                           {a.results.financialTag}
                                         </span>
                                       )}
                                     </TableCell>
+                                    <TableCell className="py-2 text-muted-foreground">
+                                      {a.collaborator || a.laboratory || '—'}
+                                    </TableCell>
                                     <TableCell className="py-2 text-center">
                                       <Badge variant="outline" className="font-bold text-xs bg-indigo-50 text-indigo-700 border-indigo-200">
-                                        {qty}
+                                        {qty} pts
                                       </Badge>
                                     </TableCell>
                                     <TableCell className="py-2 text-muted-foreground">
                                       {plot}
                                     </TableCell>
-                                    <TableCell className="py-2">
+                                    <TableCell className="py-2 font-mono text-muted-foreground">
+                                      {a.labOsNumber || a.results?.labOsNumber ? (
+                                        <span className="px-1.5 py-0.5 rounded bg-slate-100 border border-slate-300 text-slate-800 text-[10px] font-semibold">
+                                          #{a.labOsNumber || a.results?.labOsNumber}
+                                        </span>
+                                      ) : '—'}
+                                    </TableCell>
+                                    <TableCell className="py-2 text-right">
                                       <span className={cn("inline-block px-2 py-0.5 rounded-full text-[10px] font-medium border whitespace-nowrap", statusColor)}>
                                         {a.status || 'Pendente'}
                                       </span>
@@ -3712,13 +3802,24 @@ export const SchedulePage = () => {
                           </Table>
                         </div>
 
-                        <DialogFooter className="pt-2 border-t flex justify-between items-center sm:justify-between">
+                        <DialogFooter className="pt-2 border-t flex flex-col-reverse sm:flex-row justify-between items-center gap-2">
                           <span className="text-[11px] text-muted-foreground">
                             Para laudos e laudos técnicos completos, acesse o menu <strong>Análises</strong>.
                           </span>
-                          <Button variant="outline" onClick={() => setIsIncludeAnalysesModalOpen(false)}>
-                            Fechar
-                          </Button>
+                          <div className="flex items-center gap-2 w-full sm:w-auto justify-end">
+                            <Button variant="outline" size="sm" onClick={() => setIsIncludeAnalysesModalOpen(false)}>
+                              Fechar
+                            </Button>
+                            <Button
+                              type="button"
+                              size="sm"
+                              onClick={() => setAnalysesModalTab("new")}
+                              className="bg-indigo-600 hover:bg-indigo-700 text-white gap-1.5 shadow-sm"
+                            >
+                              <Plus className="h-3.5 w-3.5" />
+                              Incluir Novas Análises
+                            </Button>
+                          </div>
                         </DialogFooter>
                       </div>
                     )}

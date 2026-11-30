@@ -798,8 +798,7 @@ const AnalisesPrincipalPage = () => {
                         className="h-4 w-4 rounded border-gray-300 cursor-pointer accent-indigo-600"
                       />
                     </TableHead>
-                    <TableHead>Tipo de Análise</TableHead>
-                    <TableHead>Material</TableHead>
+                    <TableHead>Tipo / Material</TableHead>
                     <TableHead>Nº OS Lab</TableHead>
                     <TableHead>Cliente / Fazenda</TableHead>
                     <TableHead>Laboratório</TableHead>
@@ -823,13 +822,13 @@ const AnalisesPrincipalPage = () => {
                           className="h-4 w-4 rounded border-gray-300 cursor-pointer accent-indigo-600"
                         />
                       </TableCell>
-                      <TableCell className="font-semibold text-emerald-950">
-                        <Badge variant="outline" className="bg-emerald-50 text-emerald-800 border-emerald-300 font-medium">
-                          {a.analysisName}
-                        </Badge>
-                      </TableCell>
                       <TableCell>
-                        {getMaterialBadge(a.material)}
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <Badge variant="outline" className="bg-emerald-50 text-emerald-800 border-emerald-300 font-medium">
+                            {a.analysisName}
+                          </Badge>
+                          {getMaterialBadge(a.material)}
+                        </div>
                       </TableCell>
                       <TableCell>
                         {a.labOsNumber ? (
