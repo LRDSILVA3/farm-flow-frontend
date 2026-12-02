@@ -108,6 +108,18 @@ const OrdersPage = () => {
       if (!formData.serviceName) {
         formData.serviceName = "Venda de Produtos";
       }
+      const productVal =
+        Number(formData.numericValue) ||
+        parseFloat(String(formData.value || "0").replace(/[^\d.-]/g, "")) ||
+        0;
+      if (productVal <= 0) {
+        toast({
+          title: "Valor da venda inválido",
+          description: "O valor total da venda de produtos deve ser maior que zero.",
+          variant: "destructive"
+        });
+        return;
+      }
     } else {
       const numArea = parseFloat(formData.area || "0");
       if (!formData.area || isNaN(numArea) || numArea <= 0) {
@@ -364,27 +376,29 @@ const OrdersPage = () => {
       </div>
 
       <Card>
-        <CardHeader>
-          <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
-            <div>
-              <CardTitle>Lista de Pedidos</CardTitle>
-              <p className="text-xs text-muted-foreground mt-0.5">
-                Mostrando <strong>{filteredOrders.length}</strong> de <strong>{orders.length}</strong> pedidos
-              </p>
+        <CardHeader className="pb-3">
+          <div className="flex flex-col gap-3">
+            <div className="flex items-center justify-between">
+              <div>
+                <CardTitle>Lista de Pedidos</CardTitle>
+                <p className="text-xs text-muted-foreground mt-0.5">
+                  Mostrando <strong>{filteredOrders.length}</strong> de <strong>{orders.length}</strong> pedidos
+                </p>
+              </div>
             </div>
-            <div className="flex flex-col sm:flex-row flex-wrap items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <div className="relative w-full sm:w-72 lg:w-80">
                 <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
                 <Input
                   placeholder="Buscar por cliente, fazenda ou serviço..."
                   value={searchTerm}
                   onChange={(e) => { setSearchTerm(e.target.value); setCurrentPage(1); }}
-                  className="pl-8 w-full"
+                  className="pl-8 h-9 text-xs w-full bg-background"
                 />
               </div>
 
               <Select value={serviceFilter} onValueChange={(v) => { setServiceFilter(v); setCurrentPage(1); }}>
-                <SelectTrigger className="w-full sm:w-44">
+                <SelectTrigger className="w-full sm:w-44 h-9 text-xs bg-background">
                   <SelectValue placeholder="Serviço" />
                 </SelectTrigger>
                 <SelectContent>
@@ -396,7 +410,7 @@ const OrdersPage = () => {
               </Select>
 
               <Select value={responsibleFilter} onValueChange={(v) => { setResponsibleFilter(v); setCurrentPage(1); }}>
-                <SelectTrigger className="w-full sm:w-44">
+                <SelectTrigger className="w-full sm:w-44 h-9 text-xs bg-background">
                   <SelectValue placeholder="Responsável" />
                 </SelectTrigger>
                 <SelectContent>
@@ -421,12 +435,13 @@ const OrdersPage = () => {
                   setStatusFilter(val);
                   setCurrentPage(1);
                 }}
+                triggerClassName="h-9 text-xs"
               />
 
               {/* Filtro de Tipo de Data e Intervalo (Ponto 9) */}
-              <div className="flex items-center gap-1.5 flex-wrap w-full sm:w-auto bg-muted/40 p-1 rounded-md border border-input text-xs">
+              <div className="flex items-center gap-1.5 flex-wrap w-full sm:w-auto text-xs">
                 <Select value={dateTypeFilter} onValueChange={(v: any) => { setDateTypeFilter(v); setCurrentPage(1); }}>
-                  <SelectTrigger className="h-8 text-xs bg-background w-[140px] border-0 shadow-none">
+                  <SelectTrigger className="h-9 text-xs bg-background w-[145px]">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -441,14 +456,14 @@ const OrdersPage = () => {
                     type="date"
                     value={dateFrom}
                     onChange={(e) => { setDateFrom(e.target.value); setCurrentPage(1); }}
-                    className="h-8 text-xs bg-background w-[155px] min-w-[155px] px-2.5 pr-1.5"
+                    className="h-9 text-xs bg-background w-[155px] min-w-[155px] px-2.5 pr-1.5"
                   />
                   <span className="text-[11px] text-muted-foreground font-medium">Até:</span>
                   <Input
                     type="date"
                     value={dateTo}
                     onChange={(e) => { setDateTo(e.target.value); setCurrentPage(1); }}
-                    className="h-8 text-xs bg-background w-[155px] min-w-[155px] px-2.5 pr-1.5"
+                    className="h-9 text-xs bg-background w-[155px] min-w-[155px] px-2.5 pr-1.5"
                   />
                 </div>
               </div>

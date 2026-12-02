@@ -126,7 +126,7 @@ export const OrderExecutionDialog: React.FC<OrderExecutionDialogProps> = ({
     return (
       serviceCombined.includes('amostr') ||
       serviceCombined.includes('solo') ||
-      serviceCombined.includes('ap') ||
+      (/\bap\b/.test(serviceCombined) && !serviceCombined.includes('aplica') && !serviceCombined.includes('atv')) ||
       serviceCombined.includes('confer') ||
       serviceCombined.includes('folha') ||
       serviceCombined.includes('foliar') ||

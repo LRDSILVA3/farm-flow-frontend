@@ -657,11 +657,11 @@ export const ReportsPage: React.FC = () => {
       {/* Topo da Página */}
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 print:hidden">
         <div>
-          <h2 className="text-2xl font-bold tracking-tight flex items-center gap-2">
+          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 flex items-center gap-2">
             <BarChart3 className="h-6 w-6 text-emerald-600" />
             Relatórios Operacionais & Auditoria de Campo
-          </h2>
-          <p className="text-sm text-muted-foreground">
+          </h1>
+          <p className="text-sm text-slate-500 mt-0.5">
             Acompanhamento de produtividade por operador, uso de maquinário, volumes executados e faturamento.
           </p>
         </div>
@@ -816,14 +816,14 @@ export const ReportsPage: React.FC = () => {
               </div>
 
               {periodFilter === "custom" && (
-                <div className="grid grid-cols-2 gap-2">
+                <div className="flex items-end gap-2 flex-wrap">
                   <div>
                     <Label className="text-xs font-semibold">De:</Label>
                     <Input
                       type="date"
                       value={startDate}
                       onChange={(e) => setStartDate(e.target.value)}
-                      className="mt-1 text-xs bg-background h-9"
+                      className="mt-1 text-xs bg-background h-9 w-[155px] min-w-[155px] px-2.5 pr-1.5"
                     />
                   </div>
                   <div>
@@ -832,7 +832,7 @@ export const ReportsPage: React.FC = () => {
                       type="date"
                       value={endDate}
                       onChange={(e) => setEndDate(e.target.value)}
-                      className="mt-1 text-xs bg-background h-9"
+                      className="mt-1 text-xs bg-background h-9 w-[155px] min-w-[155px] px-2.5 pr-1.5"
                     />
                   </div>
                 </div>

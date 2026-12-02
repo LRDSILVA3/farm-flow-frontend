@@ -76,3 +76,31 @@ export const formatDateBR = (value: string | null | undefined): string => {
   return str;
 };
 
+export const DEFAULT_LABORATORIES = [
+  { id: "1", name: "Laboratório Solo Forte" },
+  { id: "2", name: "Laboratório AgroAnálises" },
+  { id: "3", name: "IBRA Análises de Solo" },
+  { id: "4", name: "Laboratório Coodetec" },
+];
+
+/** Extracts active laboratory entries from `/collaborators`, falling back to defaults when none are registered yet. */
+export const getLaboratoriesFromCollaborators = (
+  collaborators: any[]
+): Array<{ id: string; name: string }> => {
+  if (!Array.isArray(collaborators)) return DEFAULT_LABORATORIES;
+  const labs = collaborators
+    .filter((c) => {
+      if (!c?.name || c.status === "Inativo") return false;
+      const role = String(c.role || "").toLowerCase();
+      const name = String(c.name || "").toLowerCase();
+      return (
+        role.includes("laborat") ||
+        role.includes("lab") ||
+        name.includes("laborat") ||
+        name.includes("ibra")
+      );
+    })
+    .map((c) => ({ id: String(c.id), name: String(c.name) }));
+  return labs.length > 0 ? labs : DEFAULT_LABORATORIES;
+};
+

@@ -940,7 +940,7 @@ export const EqualizaServiceForm: React.FC<EqualizaServiceFormProps> = ({
                         type="date"
                         value={sched.scheduledDate}
                         onChange={(e) => handleUpdateExecutionItem(sched.id, 'scheduledDate', e.target.value)}
-                        className="h-7 text-xs bg-slate-50 px-1.5"
+                        className="h-7 text-xs bg-background min-w-[150px] px-2 pr-1"
                       />
                     </div>
 
@@ -1121,7 +1121,7 @@ export const EqualizaServiceForm: React.FC<EqualizaServiceFormProps> = ({
                       type="date"
                       value={p.dueDate}
                       onChange={(e) => handleUpdatePaymentItem(p.id, 'dueDate', e.target.value)}
-                      className="h-7 text-xs bg-slate-50 border-slate-200 font-medium px-1.5"
+                      className="h-7 text-xs bg-background border-slate-200 font-medium min-w-[150px] px-2 pr-1"
                     />
                   </div>
                   <div>

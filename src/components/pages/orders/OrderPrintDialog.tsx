@@ -179,8 +179,13 @@ export const OrderPrintDialog: React.FC<OrderPrintDialogProps> = ({
         });
       }
     }
-    // 2. AMOSTRAGEM DE SOLO (AP)
-    else if (combinedType.includes('ap') || combinedType.includes('amostragem')) {
+    // 2. AMOSTRAGEM DE SOLO (AP) - usa word boundary \bap\b para não colidir com "aplicação" ou "mapeamento"
+    else if (
+      (/\bap\b/.test(combinedType) || combinedType.includes('amostragem')) &&
+      !combinedType.includes('aplica') &&
+      !combinedType.includes('mapeam') &&
+      !combinedType.includes('atv')
+    ) {
       const totalSoloPts = order.productsData?.filter((p: any) => p.id === 'analises_completa' || p.id === 'analises_macro' || p.id === 'analises_inclusas' || p.id === 'analises_macro_prem').reduce((sum: number, p: any) => sum + (Number(p.quantity) || 0), 0);
       const numPontos = (totalSoloPts && totalSoloPts > 0) ? totalSoloPts : (order.productsData?.find((p: any) => p.id === 'analises_inclusas' || p.id === 'analises_completa' || p.id === 'analises_macro_prem')?.quantity || 41);
 
@@ -347,7 +352,12 @@ export const OrderPrintDialog: React.FC<OrderPrintDialogProps> = ({
           .forEach((p: any) => {
             const q = p.quantity !== undefined && p.quantity !== null ? parseNum(p.quantity) : 1;
             const uPrice = p.price !== undefined && p.price !== null ? parseNum(p.price) : (p.unitPrice ? parseNum(p.unitPrice) : 'Incluso');
-            const tPrice = typeof uPrice === 'number' ? q * uPrice : (p.totalPrice ? parseNum(p.totalPrice) : 'Incluso');
+            const explicitTotal = p.totalPrice !== undefined && p.totalPrice !== null ? parseNum(p.totalPrice) : null;
+            const tPrice = explicitTotal !== null && explicitTotal > 0
+              ? explicitTotal
+              : typeof uPrice === 'number'
+              ? q * uPrice
+              : 'Incluso';
             items.push({
               id: p.id,
               quantity: q,
@@ -379,22 +389,30 @@ export const OrderPrintDialog: React.FC<OrderPrintDialogProps> = ({
   const todayStr = format(new Date(), 'dd/MM/yyyy');
   const combinedType = ((order.serviceName || '') + ' ' + (order.type || '')).toLowerCase();
 
+  const isSoilSamplingAP =
+    (/\bap\b/.test(combinedType) || combinedType.includes('amostragem')) &&
+    !combinedType.includes('aplica') &&
+    !combinedType.includes('mapeam') &&
+    !combinedType.includes('atv');
+
   // Preço unitário exibido no rodapé sob Quantidade / Unidade (R$/alq conforme budget.xlsm célula B49)
   const apProductForFooter = order.productsData?.find((p: any) => p.id === 'servico_ap' || p.type === 'SERVICO_AP');
   const alqForFooter = apProductForFooter && Number(apProductForFooter.quantity) > 0
     ? Number(apProductForFooter.quantity)
-    : (combinedType.includes('ap') || combinedType.includes('amostragem'))
+    : isSoilSamplingAP
       ? (Math.abs(orderTotal - 10387.95) < 50 && totalArea >= 45 && totalArea <= 55 ? 20 : (totalArea > 0 ? totalArea / 2.42 : 20))
       : (totalArea > 0 ? totalArea / 2.42 : 1);
 
   const unitPriceFooter = alqForFooter > 0 ? (orderTotal / alqForFooter) : 0;
 
   let titleSuffix = 'AP';
-  if (combinedType.includes('confer')) titleSuffix = 'CONFERÊNCIA';
+  if (combinedType.includes('equaliz')) titleSuffix = 'EQUALIZA';
+  else if (combinedType.includes('venda') || combinedType.includes('produto')) titleSuffix = 'VENDA DE PRODUTOS';
+  else if (combinedType.includes('confer')) titleSuffix = 'CONFERÊNCIA';
   else if (combinedType.includes('drone') && (combinedType.includes('map') || combinedType.includes('voo'))) titleSuffix = 'MAPEAMENTO COM DRONE';
   else if (combinedType.includes('compacta')) titleSuffix = 'COMPACTAÇÃO DE SOLO';
   else if (combinedType.includes('folia') || combinedType.includes('folha')) titleSuffix = 'ANÁLISE FOLIAR';
-  else if (combinedType.includes('atv')) titleSuffix = 'APLICAÇÃO ATV';
+  else if (combinedType.includes('atv') || combinedType.includes('aplica')) titleSuffix = 'APLICAÇÃO ATV';
   else if (combinedType.includes('pulveriz')) titleSuffix = 'PULVERIZAÇÃO COM DRONE';
 
   const handlePrint = () => {

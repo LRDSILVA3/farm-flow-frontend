@@ -50,7 +50,7 @@ export const CollaboratorModal = ({
     });
 
     // 3. Funções operacionais comuns de campo se não existirem
-    ["Técnico Agrícola", "Piloto de Drone"].forEach((r) => {
+    ["Técnico Agrícola", "Piloto de Drone", "Laboratório"].forEach((r) => {
       if (!list.some((item) => item.toLowerCase() === r.toLowerCase())) {
         list.push(r);
       }

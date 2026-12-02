@@ -83,9 +83,10 @@ export const OrderPaymentDialog: React.FC<OrderPaymentDialogProps> = ({
   const [paySchedMethod, setPaySchedMethod] = useState<string>('PIX');
   const [paySchedDate, setPaySchedDate] = useState<string>(getLocalDateISO());
   const [paySchedNotes, setPaySchedNotes] = useState<string>('');
+  const [optimisticPaidDelta, setOptimisticPaidDelta] = useState<number>(0);
 
   const totalValue = order?.numericValue || 0;
-  const paidAmount = order?.paidAmount || 0;
+  const paidAmount = Math.min(totalValue, (order?.paidAmount || 0) + optimisticPaidDelta);
   const remainingAmount = Math.max(0, totalValue - paidAmount);
   const percentPaid = totalValue > 0 ? Math.min(100, (paidAmount / totalValue) * 100) : 0;
 
@@ -156,6 +157,7 @@ export const OrderPaymentDialog: React.FC<OrderPaymentDialogProps> = ({
       setSchedulesList(normalizedSchedules);
       setHasUnsavedScheduleChanges(false);
       setPayingScheduleId(null);
+      setOptimisticPaidDelta(0);
 
       // Define aba inicial: se for Equaliza ou tiver cronograma, foca em 'cronograma'
       if (isEqualiza || (order.paymentSchedules && order.paymentSchedules.length > 0)) {
@@ -322,6 +324,14 @@ export const OrderPaymentDialog: React.FC<OrderPaymentDialogProps> = ({
           date: paySchedDate
         });
       }
+      setSchedulesList((prev) =>
+        prev.map((s) =>
+          s.id === scheduleId
+            ? { ...s, status: 'Pago', paidAt: paySchedDate, paymentMethod: paySchedMethod }
+            : s
+        )
+      );
+      setOptimisticPaidDelta((prev) => prev + target.amount);
       setPayingScheduleId(null);
       setPaySchedNotes('');
     } finally {
@@ -474,7 +484,7 @@ export const OrderPaymentDialog: React.FC<OrderPaymentDialogProps> = ({
                     type="date"
                     value={firstDueDate}
                     onChange={(e) => setFirstDueDate(e.target.value)}
-                    className="h-8 text-xs bg-white"
+                    className="h-8 w-[155px] min-w-[155px] px-2.5 pr-1.5 text-xs bg-background"
                   />
                 </div>
 
@@ -572,7 +582,7 @@ export const OrderPaymentDialog: React.FC<OrderPaymentDialogProps> = ({
                                       : sched.dueDate || ''
                                   }
                                   onChange={(e) => handleUpdateScheduleField(sched.id, 'dueDate', e.target.value)}
-                                  className="h-8 w-[148px] min-w-[148px] text-xs bg-white px-2.5 font-medium text-slate-800"
+                                  className="h-8 w-[155px] min-w-[155px] text-xs bg-background px-2.5 pr-1.5 font-medium text-slate-800"
                                 />
                               )}
                             </TableCell>

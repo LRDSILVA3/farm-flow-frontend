@@ -281,7 +281,7 @@ export const AuditLogsPanel: React.FC = () => {
               </Select>
             </div>
 
-            <div className="w-[calc(50%-0.375rem)] sm:w-[140px]">
+            <div className="w-full sm:w-[155px]">
               <Label className="text-xs font-semibold">De</Label>
               <Input
                 type="date"
@@ -290,11 +290,11 @@ export const AuditLogsPanel: React.FC = () => {
                   setStartDate(e.target.value);
                   setPage(1);
                 }}
-                className="mt-1 h-9 text-xs bg-white"
+                className="mt-1 h-9 text-xs w-[155px] min-w-[155px] px-2.5 pr-1.5 bg-background"
               />
             </div>
 
-            <div className="w-[calc(50%-0.375rem)] sm:w-[140px]">
+            <div className="w-full sm:w-[155px]">
               <Label className="text-xs font-semibold">Até</Label>
               <Input
                 type="date"
@@ -303,7 +303,7 @@ export const AuditLogsPanel: React.FC = () => {
                   setEndDate(e.target.value);
                   setPage(1);
                 }}
-                className="mt-1 h-9 text-xs bg-white"
+                className="mt-1 h-9 text-xs w-[155px] min-w-[155px] px-2.5 pr-1.5 bg-background"
               />
             </div>
 

@@ -221,7 +221,7 @@ export const PlannedSchedulesSection: React.FC<PlannedSchedulesSectionProps> = (
             value={batchDate}
             onChange={(e) => setBatchDate(e.target.value)}
             disabled={disabled}
-            className="h-8 text-xs w-[148px] min-w-[148px] bg-background px-2.5"
+            className="h-8 text-xs w-[155px] min-w-[155px] bg-background px-2.5"
           />
         </div>
 

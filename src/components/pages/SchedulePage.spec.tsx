@@ -71,4 +71,50 @@ describe("SchedulePage runtime audit", () => {
       expect(screen.getAllByText(/Talhão 02/i).length).toBeGreaterThan(0);
     });
   });
+
+  it("maps Equaliza schedules by plotNames/plotName per talhão without leaking dates across plots", async () => {
+    (api.get as any).mockImplementation((url: string) => {
+      if (url === "/orders") {
+        return Promise.resolve([
+          {
+            id: "ord-eq-1",
+            status: "Aprovado",
+            client_name: "Produtor Equaliza",
+            farm_name: "Fazenda Modelo",
+            service_name: "Equaliza",
+            area: "200",
+            value: "50000",
+            plots: [
+              { id: "p-a", name: "Talhão A", area: "100" },
+              { id: "p-b", name: "Talhão B", area: "100" },
+              { id: "p-c", name: "Talhão C", area: "50" },
+            ],
+            schedules: [
+              {
+                id: "s-eq-1",
+                plotNames: ["Talhão A", "Talhão B"],
+                plotName: "Talhão A, Talhão B",
+                scheduledDate: "2027-08-15",
+                collaborators: ["Técnico Alfa"],
+                status: "Agendado",
+              },
+            ],
+            executions: [],
+            created_at: "2026-12-01T10:00:00Z",
+          },
+        ]);
+      }
+      return Promise.resolve([]);
+    });
+
+    render(<SchedulePage />);
+    await waitFor(() => {
+      expect(screen.getAllByText("Talhão A").length).toBeGreaterThan(0);
+      expect(screen.getAllByText("Talhão B").length).toBeGreaterThan(0);
+      expect(screen.getAllByText("Talhão C").length).toBeGreaterThan(0);
+      expect(screen.getAllByText("15/08/2027").length).toBeGreaterThan(0);
+      expect(screen.getAllByText(/Técnico Alfa/).length).toBeGreaterThan(0);
+      expect(screen.getAllByText("Aprovado").length).toBeGreaterThan(0);
+    });
+  });
 });

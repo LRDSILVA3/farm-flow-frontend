@@ -169,7 +169,7 @@ export const CustomersForm = ({
               mask="(00) 00000-0000"
               id="phone"
               value={formData.phone}
-              onAccept={(value) => setFormData({ ...formData, phone: value as string })}
+              onAccept={(value) => setFormData((prev) => ({ ...prev, phone: value as string }))}
               placeholder="(00) 00000-0000"
               className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
             />
@@ -181,7 +181,7 @@ export const CustomersForm = ({
               id="email"
               type="email"
               value={formData.email}
-              onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+              onChange={(e) => setFormData((prev) => ({ ...prev, email: e.target.value }))}
               placeholder="cliente@exemplo.com"
             />
           </div>
@@ -192,7 +192,7 @@ export const CustomersForm = ({
               id="birthDate"
               type="date"
               value={formData.birthDate}
-              onChange={(e) => setFormData({ ...formData, birthDate: e.target.value })}
+              onChange={(e) => setFormData((prev) => ({ ...prev, birthDate: e.target.value }))}
             />
           </div>
 
@@ -201,7 +201,7 @@ export const CustomersForm = ({
             <Input
               id="cadPro"
               value={formData.cadPro}
-              onChange={(e) => setFormData({ ...formData, cadPro: e.target.value })}
+              onChange={(e) => setFormData((prev) => ({ ...prev, cadPro: e.target.value }))}
               placeholder="Inscrição Estadual ou CAD/PRO"
             />
           </div>
@@ -212,7 +212,7 @@ export const CustomersForm = ({
               mask="00000-000"
               id="zipCode"
               value={formData.zipCode}
-              onAccept={(value) => setFormData({ ...formData, zipCode: value as string })}
+              onAccept={(value) => setFormData((prev) => ({ ...prev, zipCode: value as string }))}
               placeholder="00000-000"
               className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
             />

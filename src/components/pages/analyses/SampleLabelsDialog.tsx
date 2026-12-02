@@ -50,7 +50,7 @@ import {
 } from "lucide-react";
 import { api } from "@/services/api";
 import { useToast } from "@/hooks/use-toast";
-import { getLocalDateISO } from "@/lib/utils";
+import { getLocalDateISO, DEFAULT_LABORATORIES, getLaboratoriesFromCollaborators } from "@/lib/utils";
 import { getStoredPdfHeaderConfig } from "../settings/PdfHeaderTab";
 import jsPDF from "jspdf";
 import html2canvas from "html2canvas";
@@ -78,13 +78,6 @@ interface SampleLabelsDialogProps {
   initialClientName?: string;
   orderId?: string;
 }
-
-const DEFAULT_LABORATORIES = [
-  { id: "1", name: "Laboratório Solo Forte" },
-  { id: "2", name: "Laboratório AgroAnálises" },
-  { id: "3", name: "IBRA Análises de Solo" },
-  { id: "4", name: "Laboratório Coodetec" },
-];
 
 export const SampleLabelsDialog: React.FC<SampleLabelsDialogProps> = ({
   open,
@@ -127,6 +120,7 @@ export const SampleLabelsDialog: React.FC<SampleLabelsDialogProps> = ({
   const hasAutoRestoredRef = useRef<boolean>(false);
 
   // Estado para Despacho ao Laboratório a partir das Etiquetas
+  const [laboratories, setLaboratories] = useState<Array<{ id: string; name: string }>>(DEFAULT_LABORATORIES);
   const [showDispatchModal, setShowDispatchModal] = useState<boolean>(false);
   const [dispatchLaboratory, setDispatchLaboratory] = useState<string>("Laboratório Solo Forte");
   const [dispatchDate, setDispatchDate] = useState<string>(getLocalDateISO());
@@ -264,7 +258,17 @@ export const SampleLabelsDialog: React.FC<SampleLabelsDialogProps> = ({
     let isMounted = true;
     const fetchOrders = async () => {
       try {
-        const res = await api.get<any[]>("/orders");
+        const [res, collabsRes] = await Promise.all([
+          api.get<any[]>("/orders"),
+          api.get<any[]>("/collaborators").catch(() => []),
+        ]);
+        if (isMounted) {
+          const dbLabs = getLaboratoriesFromCollaborators(collabsRes);
+          setLaboratories(dbLabs);
+          if (dbLabs.length > 0 && !dbLabs.some((l) => l.name === dispatchLaboratory)) {
+            setDispatchLaboratory(dbLabs[0].name);
+          }
+        }
         if (isMounted && Array.isArray(res)) {
           const filtered = res.filter(
             (o) => !selectedFarmId || o.farmId === selectedFarmId || o.farm_id === selectedFarmId
@@ -2013,7 +2017,7 @@ export const SampleLabelsDialog: React.FC<SampleLabelsDialogProps> = ({
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                      {DEFAULT_LABORATORIES.map((lab) => (
+                      {laboratories.map((lab) => (
                         <SelectItem key={lab.id} value={lab.name}>
                           {lab.name}
                         </SelectItem>

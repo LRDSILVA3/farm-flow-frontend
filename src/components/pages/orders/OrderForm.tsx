@@ -6,6 +6,10 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Button } from "@/components/ui/button";
 import { Order } from "@/hooks/useOrders";
 import { CustomerSelect } from "../farms/CustomerSelect";
+import { CustomersForm } from "../customers/CustomersForm";
+import { FarmForm } from "../farms/FarmForm";
+import { PlotForm } from "../farms/PlotForm";
+import { Farm, Plot } from "@/types/farm";
 import { FarmSelect } from "./FarmSelect";
 import { PlotSelect } from "./PlotSelect";
 import { ConferenciaServiceForm } from "./ConferenciaServiceForm";
@@ -19,12 +23,14 @@ import { EqualizaServiceForm } from "./EqualizaServiceForm";
 import { ProductOrderForm } from "./ProductOrderForm";
 import { PlannedSchedulesSection } from "./PlannedSchedulesSection";
 import { PlannedPaymentSchedulesSection } from "./PlannedPaymentSchedulesSection";
-import React, { useMemo } from "react";
+import React, { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "@/services/api";
 import { useClients } from "@/hooks/useClients";
 import { useFarms } from "@/hooks/useFarms";
 import { useServices } from "@/hooks/useServices";
+import { useToast } from "@/hooks/use-toast";
+import { Plus } from "lucide-react";
 
 interface OrderFormProps {
   open: boolean;
@@ -52,9 +58,83 @@ export const OrderForm = ({
     return ["todos"];
   });
   const [isConferenciaAllPlotsSelected, setIsConferenciaAllPlotsSelected] = React.useState<boolean>(false);
-  const { clients } = useClients();
-  const { farms } = useFarms();
+  const { clients, addClient } = useClients();
+  const { farms, addFarm, addPlot } = useFarms();
   const { services: catalogServices } = useServices();
+  const { toast } = useToast();
+
+  // Estados para cadastro rápido sem sair do pedido (reutilizando CustomersForm, FarmForm e PlotForm oficiais)
+  const [showQuickClient, setShowQuickClient] = useState(false);
+
+  const [showQuickFarm, setShowQuickFarm] = useState(false);
+  const [quickFarmForm, setQuickFarmForm] = useState<Farm>({
+    id: "",
+    clientId: "",
+    clientName: "",
+    name: "",
+    area: "",
+    city: "",
+    state: "PR",
+    contact: "",
+    status: "Ativo",
+    plots: [],
+    registration: "",
+    lot: "",
+    responsible_name: "",
+    responsible_cpf: "",
+  });
+
+  const [showQuickPlot, setShowQuickPlot] = useState(false);
+  const [quickPlotForm, setQuickPlotForm] = useState<Plot>({
+    id: "",
+    name: "",
+    area: "",
+    status: "Ativo",
+    city: "",
+    state: "PR",
+    registration: "",
+    lot: "",
+    responsible_name: "",
+    responsible_cpf: "",
+  });
+
+  const openQuickFarmModal = () => {
+    const selectedClientObj = clients.find(c => c.id === formData.clientId);
+    setQuickFarmForm({
+      id: "",
+      clientId: formData.clientId || "",
+      clientName: selectedClientObj?.name || "",
+      name: "",
+      area: "",
+      city: selectedClientObj?.city || "",
+      state: selectedClientObj?.state || "PR",
+      contact: selectedClientObj?.phone || "",
+      status: "Ativo",
+      plots: [],
+      registration: "",
+      lot: "",
+      responsible_name: "",
+      responsible_cpf: "",
+    });
+    setShowQuickFarm(true);
+  };
+
+  const openQuickPlotModal = () => {
+    const selectedFarmObj = farms.find(f => f.id === formData.farmId);
+    setQuickPlotForm({
+      id: "",
+      name: "",
+      area: "",
+      status: "Ativo",
+      city: selectedFarmObj?.city || "",
+      state: selectedFarmObj?.state || "PR",
+      registration: "",
+      lot: "",
+      responsible_name: "",
+      responsible_cpf: "",
+    });
+    setShowQuickPlot(true);
+  };
 
   const { data: systemUsers = [] } = useQuery<any[]>({
     queryKey: ["system-users"],
@@ -178,6 +258,81 @@ export const OrderForm = ({
       onInputChange("value", formatted);
     }
   }, [formData.value, onInputChange]);
+
+  const handleQuickCreateClient = async (clientData: any) => {
+    try {
+      const created = await addClient(clientData);
+      if (created?.id) {
+        handleCustomerChange(created.id);
+      }
+      setShowQuickClient(false);
+    } catch {
+      // toast handled by hook
+    }
+  };
+
+  const handleQuickFarmInputChange = (field: keyof Farm, value: string) => {
+    if (field === "clientId") {
+      const c = clients.find(cl => cl.id === value);
+      setQuickFarmForm(prev => ({ ...prev, clientId: value, clientName: c?.name || "" }));
+    } else {
+      setQuickFarmForm(prev => ({ ...prev, [field]: value }));
+    }
+  };
+
+  const handleQuickCreateFarm = async (e: React.FormEvent) => {
+    e.preventDefault();
+    try {
+      const selectedClientObj = clients.find(c => c.id === (quickFarmForm.clientId || formData.clientId));
+      const created = await addFarm({
+        ...quickFarmForm,
+        clientId: quickFarmForm.clientId || formData.clientId,
+        clientName: selectedClientObj?.name || quickFarmForm.clientName || "",
+        area: quickFarmForm.area || "0",
+        status: quickFarmForm.status || "Ativo",
+      });
+      if (created?.id) {
+        if (created.clientId && created.clientId !== formData.clientId) {
+          onInputChange("clientId", created.clientId);
+        }
+        onInputChange("farmId", created.id);
+        setSelectedPlotIds(["todos"]);
+        const areaNum = parseFloat(created.area || quickFarmForm.area || "0") || 0;
+        onInputChange("area", areaNum > 0 ? areaNum.toFixed(2) : "");
+        onInputChange("plots", []);
+        setIsConferenciaAllPlotsSelected(true);
+      }
+      setShowQuickFarm(false);
+    } catch {
+      // toast handled by hook
+    }
+  };
+
+  const handleQuickCreatePlot = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!formData.farmId) return;
+    try {
+      const created = await addPlot(formData.farmId, {
+        ...quickPlotForm,
+        status: quickPlotForm.status || "Ativo",
+      });
+      if (created?.id) {
+        const nextPlots = [...availablePlots, created];
+        const nextIds = selectedPlotIds.includes("todos")
+          ? [created.id]
+          : [...selectedPlotIds, created.id];
+        setSelectedPlotIds(nextIds);
+        const selectedObjects = nextPlots.filter(p => nextIds.includes(p.id));
+        const totalArea = selectedObjects.reduce((s, p) => s + (parseFloat(p.area || "0") || 0), 0);
+        onInputChange("plots", selectedObjects);
+        onInputChange("area", totalArea.toFixed(2));
+        setIsConferenciaAllPlotsSelected(false);
+      }
+      setShowQuickPlot(false);
+    } catch {
+      // toast handled by hook
+    }
+  };
 
   const handleCustomerChange = (id: string) => {
     onInputChange("clientId", id);
@@ -323,24 +478,46 @@ export const OrderForm = ({
           {isProductOrder ? (
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4 p-3 border rounded-xl bg-muted/15">
               <div>
-                <Label htmlFor="customer" className="font-medium text-xs">
-                  Cliente Comprador <span className="text-red-500 font-bold">*</span>
-                </Label>
+                <div className="flex items-center justify-between mb-1">
+                  <Label htmlFor="customer" className="font-medium text-xs">
+                    Cliente Comprador <span className="text-red-500 font-bold">*</span>
+                  </Label>
+                  <button
+                    type="button"
+                    onClick={() => setShowQuickClient(true)}
+                    className="inline-flex items-center gap-0.5 text-[11px] font-semibold text-primary hover:underline"
+                  >
+                    <Plus className="h-3 w-3" /> Novo
+                  </button>
+                </div>
                 <CustomerSelect
                   value={formData.clientId}
                   onValueChange={handleCustomerChange}
                   customers={clients}
+                  onCreateNew={() => setShowQuickClient(true)}
                 />
               </div>
               <div>
-                <Label htmlFor="farm" className="font-medium text-xs">
-                  Fazenda de Destino / Entrega <span className="text-xs text-muted-foreground font-normal">(Opcional)</span>
-                </Label>
+                <div className="flex items-center justify-between mb-1">
+                  <Label htmlFor="farm" className="font-medium text-xs">
+                    Fazenda de Destino / Entrega <span className="text-xs text-muted-foreground font-normal">(Opcional)</span>
+                  </Label>
+                  {formData.clientId && (
+                    <button
+                      type="button"
+                      onClick={openQuickFarmModal}
+                      className="inline-flex items-center gap-0.5 text-[11px] font-semibold text-primary hover:underline"
+                    >
+                      <Plus className="h-3 w-3" /> Nova
+                    </button>
+                  )}
+                </div>
                 <FarmSelect
                   value={formData.farmId}
                   onValueChange={handleFarmChange}
                   farms={availableFarms}
                   disabled={!formData.clientId}
+                  onCreateNew={openQuickFarmModal}
                 />
               </div>
               <div>
@@ -373,33 +550,67 @@ export const OrderForm = ({
             <>
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <div>
-                  <Label htmlFor="customer">
-                    Cliente <span className="text-red-500 font-bold">*</span>
-                  </Label>
+                  <div className="flex items-center justify-between mb-1">
+                    <Label htmlFor="customer">
+                      Cliente <span className="text-red-500 font-bold">*</span>
+                    </Label>
+                    <button
+                      type="button"
+                      onClick={() => setShowQuickClient(true)}
+                      className="inline-flex items-center gap-0.5 text-[11px] font-semibold text-primary hover:underline"
+                    >
+                      <Plus className="h-3 w-3" /> Novo Cliente
+                    </button>
+                  </div>
                   <CustomerSelect
                     value={formData.clientId}
                     onValueChange={handleCustomerChange}
                     customers={clients}
+                    onCreateNew={() => setShowQuickClient(true)}
                   />
                 </div>
                 <div>
-                  <Label htmlFor="farm">
-                    Fazenda <span className="text-red-500 font-bold">*</span>
-                  </Label>
+                  <div className="flex items-center justify-between mb-1">
+                    <Label htmlFor="farm">
+                      Fazenda <span className="text-red-500 font-bold">*</span>
+                    </Label>
+                    {formData.clientId && (
+                      <button
+                        type="button"
+                        onClick={openQuickFarmModal}
+                        className="inline-flex items-center gap-0.5 text-[11px] font-semibold text-primary hover:underline"
+                      >
+                        <Plus className="h-3 w-3" /> Nova Fazenda
+                      </button>
+                    )}
+                  </div>
                   <FarmSelect
                     value={formData.farmId}
                     onValueChange={handleFarmChange}
                     farms={availableFarms}
                     disabled={!formData.clientId}
+                    onCreateNew={openQuickFarmModal}
                   />
                 </div>
                 <div>
-                  <Label htmlFor="plot">Talhão(ões) do Pedido</Label>
+                  <div className="flex items-center justify-between mb-1">
+                    <Label htmlFor="plot">Talhão(ões) do Pedido</Label>
+                    {formData.farmId && (
+                      <button
+                        type="button"
+                        onClick={openQuickPlotModal}
+                        className="inline-flex items-center gap-0.5 text-[11px] font-semibold text-primary hover:underline"
+                      >
+                        <Plus className="h-3 w-3" /> Novo Talhão
+                      </button>
+                    )}
+                  </div>
                   <PlotSelect
                     selectedPlotIds={selectedPlotIds}
                     onPlotsChange={handlePlotsChange}
                     plots={availablePlots}
                     disabled={!formData.farmId}
+                    onCreateNew={openQuickPlotModal}
                   />
                 </div>
               </div>
@@ -786,7 +997,7 @@ export const OrderForm = ({
                 );
 
                 const numVal = Number(formData.numericValue) || parseFloat(String(formData.value || "0").replace(/[^\d.-]/g, "")) || 0;
-                const hasValidServiceValue = isProductOrder || numVal > 0;
+                const hasValidServiceValue = numVal > 0;
 
                 const isInvalid =
                   !formData.clientId ||
@@ -825,6 +1036,49 @@ export const OrderForm = ({
           </div>
         </form>
       </DialogContent>
+
+      {/* Modal Oficial de Cadastro de Cliente */}
+      <CustomersForm
+        open={showQuickClient}
+        onOpenChange={setShowQuickClient}
+        editingClient={null}
+        onSave={handleQuickCreateClient}
+        onUpdate={() => {}}
+        onCancel={() => setShowQuickClient(false)}
+      />
+
+      {/* Modal Oficial de Cadastro de Fazenda */}
+      <FarmForm
+        open={showQuickFarm}
+        onOpenChange={setShowQuickFarm}
+        editingFarm={null}
+        formData={quickFarmForm}
+        onInputChange={handleQuickFarmInputChange}
+        onSubmit={handleQuickCreateFarm}
+        onCancel={() => setShowQuickFarm(false)}
+      />
+
+      {/* Modal Oficial de Cadastro de Talhão */}
+      <Dialog open={showQuickPlot} onOpenChange={setShowQuickPlot}>
+        <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>
+              Adicionar Talhão - {farms.find(f => f.id === formData.farmId)?.name || "Fazenda"}
+            </DialogTitle>
+            <DialogDescription className="sr-only">
+              Formulário padrão para adicionar talhão à fazenda selecionada no pedido
+            </DialogDescription>
+          </DialogHeader>
+          <PlotForm
+            plotForm={quickPlotForm}
+            setPlotForm={setQuickPlotForm}
+            editingPlot={null}
+            onSubmit={handleQuickCreatePlot}
+            onCancel={() => setShowQuickPlot(false)}
+            hideHeader
+          />
+        </DialogContent>
+      </Dialog>
     </Dialog>
   );
 };

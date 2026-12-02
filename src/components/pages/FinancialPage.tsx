@@ -393,18 +393,18 @@ const FinancialPage = () => {
                 </div>
               ) : (
                 <div className="overflow-x-auto w-full">
-                  <Table className="min-w-[820px] w-full text-xs sm:text-sm">
+                  <Table className="w-full text-xs">
                     <TableHeader>
                       <TableRow className="bg-slate-50">
-                        <TableHead className="font-semibold">Cliente</TableHead>
-                        <TableHead className="font-semibold">Fazenda</TableHead>
-                        <TableHead className="font-semibold">Serviço</TableHead>
-                        <TableHead className="font-semibold text-right">Valor Total</TableHead>
-                        <TableHead className="font-semibold text-right">Valor Pago</TableHead>
-                        <TableHead className="font-semibold text-right">Saldo a Pagar</TableHead>
-                        <TableHead className="font-semibold text-center whitespace-nowrap">Pagamento / Próx. Venc.</TableHead>
-                        <TableHead className="font-semibold text-center">Status</TableHead>
-                        <TableHead className="font-semibold text-center">Ações</TableHead>
+                        <TableHead className="px-2.5 font-semibold">Cliente</TableHead>
+                        <TableHead className="px-2 font-semibold">Fazenda</TableHead>
+                        <TableHead className="px-2 font-semibold">Serviço</TableHead>
+                        <TableHead className="px-2 font-semibold text-right">Valor Total</TableHead>
+                        <TableHead className="px-2 font-semibold text-right">Valor Pago</TableHead>
+                        <TableHead className="px-2 font-semibold text-right">Saldo a Pagar</TableHead>
+                        <TableHead className="px-2 font-semibold text-center">Pagto / Próx. Venc.</TableHead>
+                        <TableHead className="px-2 font-semibold text-center">Status</TableHead>
+                        <TableHead className="px-2.5 font-semibold text-center">Ações</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -431,11 +431,11 @@ const FinancialPage = () => {
 
                         return (
                           <TableRow key={order.id} className="hover:bg-slate-50/50">
-                            <TableCell className="font-medium text-slate-900">
+                            <TableCell className="px-2.5 py-2.5 font-medium text-slate-900">
                               {order.client?.name || "Cliente"}
                             </TableCell>
-                            <TableCell className="text-slate-700">{order.farm?.name || "Fazenda"}</TableCell>
-                            <TableCell className="text-slate-700">
+                            <TableCell className="px-2 py-2.5 text-slate-700">{order.farm?.name || "Fazenda"}</TableCell>
+                            <TableCell className="px-2 py-2.5 text-slate-700">
                               <div className="font-medium">{order.serviceName || order.type}</div>
                               {schedules.length > 0 && (
                                 <div className="text-[10px] text-amber-700 font-semibold mt-0.5">
@@ -448,16 +448,16 @@ const FinancialPage = () => {
                                 </div>
                               )}
                             </TableCell>
-                            <TableCell className="text-right font-medium text-slate-900 whitespace-nowrap">
+                            <TableCell className="px-2 py-2.5 text-right font-medium text-slate-900 whitespace-nowrap">
                               {formatBRL(total)}
                             </TableCell>
-                            <TableCell className="text-right text-emerald-700 font-medium whitespace-nowrap">
+                            <TableCell className="px-2 py-2.5 text-right text-emerald-700 font-medium whitespace-nowrap">
                               {formatBRL(paid)}
                             </TableCell>
-                            <TableCell className={`text-right font-semibold whitespace-nowrap ${remaining > 0 ? "text-orange-600" : "text-slate-400"}`}>
+                            <TableCell className={`px-2 py-2.5 text-right font-semibold whitespace-nowrap ${remaining > 0 ? "text-orange-600" : "text-slate-400"}`}>
                               {formatBRL(remaining)}
                             </TableCell>
-                            <TableCell className="text-center whitespace-nowrap">
+                            <TableCell className="px-2 py-2.5 text-center whitespace-nowrap">
                               {isFullyPaid ? (
                                 <div className="inline-flex flex-col items-center">
                                   <span className="inline-flex items-center gap-1 text-xs font-medium text-emerald-700">

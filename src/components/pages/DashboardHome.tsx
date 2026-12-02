@@ -20,6 +20,8 @@ import {
 } from "lucide-react";
 import { useCounterAnimation } from "@/hooks/useCounterAnimation";
 import { api } from "@/services/api";
+import { formatDateBR } from "@/lib/utils";
+import { useAuth } from "@/hooks/useAuth";
 
 const AnimatedValue = ({
   value,
@@ -81,6 +83,8 @@ interface DashboardHomeProps {
 }
 
 const DashboardHome = ({ onNavigate, canNavigate = () => true }: DashboardHomeProps) => {
+  const { canView, canEdit } = useAuth();
+  const canSeeFinancial = canView("financial") && canNavigate("financial");
   const queryClient = useSafeQueryClient();
   const { data: rawData } = useQuery({
     queryKey: ["dashboard-summary"],
@@ -128,13 +132,17 @@ const DashboardHome = ({ onNavigate, canNavigate = () => true }: DashboardHomePr
         const scheds = Array.isArray((order as any).schedules) ? (order as any).schedules : [];
         scheduledCount += scheds.length;
         scheds.forEach((s: any) => {
-          const areaNum = Number(order.area) || 0;
+          const matchingPlot = Array.isArray((order as any).plots)
+            ? (order as any).plots.find((p: any) => p.id === s.plotId || p.name === s.plotName)
+            : undefined;
+          const areaNum = Number(s.plotArea ?? s.area ?? matchingPlot?.area ?? order.area) || 0;
+          const plotLabel = s.plotName || matchingPlot?.name;
           upcomingList.push({
             id: s.id || Math.random().toString(),
             service: order.service_name || order.type || "Serviço",
             area: areaNum > 0 ? `${areaNum.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ha` : "-",
-            farmName: order.farm?.name || "Fazenda",
-            date: s.scheduledDate ? new Date(s.scheduledDate).toLocaleDateString("pt-BR") : "A definir",
+            farmName: `${order.farm?.name || "Fazenda"}${plotLabel ? ` • ${plotLabel}` : ""}`,
+            date: s.scheduledDate ? formatDateBR(s.scheduledDate) : "A definir",
           });
         });
       });
@@ -222,16 +230,18 @@ const DashboardHome = ({ onNavigate, canNavigate = () => true }: DashboardHomePr
       color: "text-purple-600",
       bgLight: "bg-purple-50/80"
     },
-    {
-      title: "Faturamento Real",
-      value: stats.monthlyRevenue,
-      prefix: "R$ ",
-      decimals: 2,
-      description: "Pedidos concluídos / pagos",
-      icon: DollarSign,
-      color: "text-emerald-600",
-      bgLight: "bg-emerald-50/80"
-    },
+    ...(canSeeFinancial
+      ? [{
+          title: "Faturamento Real",
+          value: stats.monthlyRevenue,
+          prefix: "R$ ",
+          decimals: 2,
+          description: "Pedidos concluídos / pagos",
+          icon: DollarSign,
+          color: "text-emerald-600",
+          bgLight: "bg-emerald-50/80"
+        }]
+      : []),
     {
       title: "Hectares Trabalhados",
       value: stats.workedHectares,
@@ -252,7 +262,7 @@ const DashboardHome = ({ onNavigate, canNavigate = () => true }: DashboardHomePr
           <p className="text-sm text-slate-500 mt-0.5">Visão geral em tempo real da Preciza Agricultura de Precisão</p>
         </div>
         <div className="flex items-center gap-2">
-          {onNavigate && canNavigate("orders") && (
+          {onNavigate && canNavigate("orders") && canEdit("orders") && (
             <Button
               onClick={() => onNavigate("orders")}
               className="bg-green-700 hover:bg-green-800 text-white shadow-sm gap-2"
@@ -409,16 +419,21 @@ const DashboardHome = ({ onNavigate, canNavigate = () => true }: DashboardHomePr
             </div>
 
             {/* Quick Actions Shortcuts */}
-            {onNavigate && (["customers", "farms", "schedule", "financial"].some((p) => canNavigate(p))) && (
+            {onNavigate && (
+              (canNavigate("customers") && canEdit("customers")) ||
+              (canNavigate("farms") && canEdit("farms")) ||
+              canNavigate("schedule") ||
+              canNavigate("financial")
+            ) && (
               <div className="pt-2 border-t border-slate-100 space-y-2">
                 <span className="text-xs font-semibold text-slate-500 block">Atalhos Operacionais</span>
                 <div className="grid grid-cols-2 gap-2">
-                  {canNavigate("customers") && (
+                  {canNavigate("customers") && canEdit("customers") && (
                     <Button variant="outline" size="sm" onClick={() => onNavigate("customers")} className="text-xs justify-start h-8">
                       <Users className="h-3.5 w-3.5 mr-1.5 text-blue-600" /> + Cliente
                     </Button>
                   )}
-                  {canNavigate("farms") && (
+                  {canNavigate("farms") && canEdit("farms") && (
                     <Button variant="outline" size="sm" onClick={() => onNavigate("farms")} className="text-xs justify-start h-8">
                       <MapPin className="h-3.5 w-3.5 mr-1.5 text-green-600" /> + Fazenda
                     </Button>
@@ -483,9 +498,11 @@ const DashboardHome = ({ onNavigate, canNavigate = () => true }: DashboardHomePr
                         {order.area ? `${Number(order.area).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ha` : "-"}
                       </span>
                     </div>
-                    <div className="flex justify-end font-bold text-slate-900 text-sm">
-                      {order.value ? `R$ ${Number(order.value).toLocaleString("pt-BR", { minimumFractionDigits: 2 })}` : "R$ 0,00"}
-                    </div>
+                    {canSeeFinancial && (
+                      <div className="flex justify-end font-bold text-slate-900 text-sm">
+                        {order.value ? `R$ ${Number(order.value).toLocaleString("pt-BR", { minimumFractionDigits: 2 })}` : "R$ 0,00"}
+                      </div>
+                    )}
                   </div>
                 ))}
               </div>
@@ -499,7 +516,7 @@ const DashboardHome = ({ onNavigate, canNavigate = () => true }: DashboardHomePr
                       <th className="pb-2">Fazenda</th>
                       <th className="pb-2">Serviço</th>
                       <th className="pb-2">Área Total</th>
-                      <th className="pb-2">Valor</th>
+                      {canSeeFinancial && <th className="pb-2">Valor</th>}
                       <th className="pb-2">Status</th>
                     </tr>
                   </thead>
@@ -512,9 +529,11 @@ const DashboardHome = ({ onNavigate, canNavigate = () => true }: DashboardHomePr
                         <td className="py-2.5 text-slate-600 whitespace-nowrap">
                           {order.area ? `${Number(order.area).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ha` : "-"}
                         </td>
-                        <td className="py-2.5 font-semibold text-slate-900 whitespace-nowrap">
-                          {order.value ? `R$ ${Number(order.value).toLocaleString("pt-BR", { minimumFractionDigits: 2 })}` : "R$ 0,00"}
-                        </td>
+                        {canSeeFinancial && (
+                          <td className="py-2.5 font-semibold text-slate-900 whitespace-nowrap">
+                            {order.value ? `R$ ${Number(order.value).toLocaleString("pt-BR", { minimumFractionDigits: 2 })}` : "R$ 0,00"}
+                          </td>
+                        )}
                         <td className="py-2.5">{getStatusBadge(order.status)}</td>
                       </tr>
                     ))}

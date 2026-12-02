@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Check, ChevronsUpDown, Search } from "lucide-react";
+import { Check, ChevronsUpDown, Plus, Search } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 interface Customer {
@@ -16,9 +16,10 @@ interface CustomerSelectProps {
   value: string;
   onValueChange: (value: string) => void;
   customers: Customer[];
+  onCreateNew?: () => void;
 }
 
-export const CustomerSelect = ({ value, onValueChange, customers }: CustomerSelectProps) => {
+export const CustomerSelect = ({ value, onValueChange, customers, onCreateNew }: CustomerSelectProps) => {
   const [open, setOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState("");
 
@@ -85,6 +86,24 @@ export const CustomerSelect = ({ value, onValueChange, customers }: CustomerSele
             ))
           )}
         </div>
+        {onCreateNew && (
+          <div className="border-t p-1.5 bg-muted/20">
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="w-full justify-start h-8 text-xs font-semibold text-primary hover:text-primary hover:bg-primary/10 gap-1.5"
+              onClick={() => {
+                setOpen(false);
+                setSearchTerm("");
+                onCreateNew();
+              }}
+            >
+              <Plus className="h-3.5 w-3.5" />
+              Cadastrar Novo Cliente
+            </Button>
+          </div>
+        )}
       </PopoverContent>
     </Popover>
   );

@@ -224,7 +224,7 @@ export const OrdersTable = ({
     const scheduleCount = order.schedules?.length || 0;
 
     return (
-      <div className="flex items-center justify-end gap-1">
+      <div className="flex items-center justify-end gap-1 whitespace-nowrap">
         {/* Botão de Destaque: Aprovar (quando Pendente de Aprovação) */}
         {isPending && !String(order.id).startsWith("offline-") && (
           <Button
@@ -543,16 +543,16 @@ export const OrdersTable = ({
 
         {/* Visão Desktop em Tabela */}
         <div className="hidden md:block overflow-x-auto w-full rounded-md border border-slate-200/70">
-          <Table className="w-full text-xs sm:text-sm">
+          <Table className="w-full text-xs">
           <TableHeader>
             <TableRow className="bg-slate-50/80 hover:bg-slate-50/80 border-b">
-              <TableHead className="px-3.5 py-3 font-semibold text-slate-700 min-w-[190px]">Cliente / Fazenda</TableHead>
-              <TableHead className="px-3 py-3 font-semibold text-slate-700 min-w-[160px]">Serviço & Área</TableHead>
-              <TableHead className="px-3 py-3 font-semibold text-slate-700 min-w-[135px]">Execução</TableHead>
-              <TableHead className="px-3 py-3 font-semibold text-slate-700 min-w-[130px]">Valor / Pagamento</TableHead>
-              <TableHead className="px-3 py-3 font-semibold text-slate-700 min-w-[140px]">Responsável</TableHead>
-              <TableHead className="px-3 py-3 font-semibold text-slate-700 min-w-[125px]">Status</TableHead>
-              <TableHead className="px-3 py-3 font-semibold text-slate-700 text-right w-[110px] shrink-0">Ações</TableHead>
+              <TableHead className="px-2.5 py-2.5 font-semibold text-slate-700 min-w-[140px] whitespace-nowrap">Cliente / Fazenda</TableHead>
+              <TableHead className="px-2 py-2.5 font-semibold text-slate-700 whitespace-nowrap">Serviço & Área</TableHead>
+              <TableHead className="px-2 py-2.5 font-semibold text-slate-700 whitespace-nowrap">Execução</TableHead>
+              <TableHead className="px-2 py-2.5 font-semibold text-slate-700 whitespace-nowrap">Valor / Pagto</TableHead>
+              <TableHead className="px-2 py-2.5 font-semibold text-slate-700 whitespace-nowrap">Responsável</TableHead>
+              <TableHead className="px-2 py-2.5 font-semibold text-slate-700 whitespace-nowrap">Status</TableHead>
+              <TableHead className="px-2.5 py-2.5 font-semibold text-slate-700 text-right shrink-0 whitespace-nowrap">Ações</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -629,14 +629,14 @@ export const OrdersTable = ({
                 return (
                   <TableRow key={order.id} className="hover:bg-muted/40 transition-colors">
                     {/* 1. Cliente & Fazenda */}
-                    <TableCell className="px-3.5 py-3 align-middle">
-                      <div className="font-semibold text-foreground text-sm leading-snug whitespace-normal">
+                    <TableCell className="px-2.5 py-2.5 align-middle min-w-[140px]">
+                      <div className="font-semibold text-foreground text-xs leading-snug whitespace-normal">
                         {getClientName(order)}
                       </div>
-                      <div className="text-xs text-muted-foreground leading-snug mt-1 flex items-center gap-1.5 flex-wrap">
+                      <div className="text-[11px] text-muted-foreground leading-snug mt-1 flex items-center gap-1 flex-wrap">
                         <span className="font-medium text-slate-600">🏡 {getFarmName(order)}</span>
                         {plotNames && (
-                          <span className="text-primary font-normal text-[11px] inline-flex items-center gap-0.5">
+                          <span className="text-primary font-normal text-[10px] inline-flex items-center gap-0.5">
                             • 📍 {plotNames}
                           </span>
                         )}
@@ -644,10 +644,10 @@ export const OrdersTable = ({
                     </TableCell>
 
                     {/* 2. Serviço & Área */}
-                    <TableCell className="px-3 py-3 align-middle">
+                    <TableCell className="px-2 py-2.5 align-middle max-w-[125px]">
                       {order.type === "Produto" ? (
                         <div className="space-y-1">
-                          <span className="inline-flex items-center gap-1 font-semibold text-xs px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200 leading-snug whitespace-nowrap">
+                          <span className="inline-flex items-center gap-1 font-semibold text-[11px] px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200 leading-tight">
                             🛒 Venda de Produtos
                           </span>
                           {Array.isArray(order.productsData) && order.productsData.length > 0 && (
@@ -683,7 +683,7 @@ export const OrdersTable = ({
                     </TableCell>
 
                     {/* 3. Execução */}
-                    <TableCell className="px-3 py-3 align-middle">
+                    <TableCell className="px-2 py-2.5 align-middle">
                       {order.type === "Produto" ? (
                         <div className="text-xs space-y-0.5">
                           <span className="font-medium text-slate-700 block">
@@ -691,14 +691,14 @@ export const OrdersTable = ({
                               ? `${order.productsData.length} ${order.productsData.length === 1 ? 'item' : 'itens'}`
                               : 'Venda Direta'}
                           </span>
-                          <span className="text-[10px] text-muted-foreground block truncate max-w-[140px]" title={Array.isArray(order.productsData) ? order.productsData.map((p: any) => `${p.quantity || 1} ${p.unit || ''} ${p.name || ''}`).join(', ') : ''}>
+                          <span className="text-[10px] text-muted-foreground block truncate max-w-[115px]" title={Array.isArray(order.productsData) ? order.productsData.map((p: any) => `${p.quantity || 1} ${p.unit || ''} ${p.name || ''}`).join(', ') : ''}>
                             {Array.isArray(order.productsData) && order.productsData.length > 0
                               ? order.productsData.map((p: any) => `${p.quantity || 1} ${p.unit || ''} ${p.name || ''}`).join(', ')
                               : 'Produtos'}
                           </span>
                         </div>
                       ) : (
-                        <div className="w-32 space-y-1">
+                        <div className="w-28 space-y-1">
                           <div className="flex justify-between text-[11px] gap-1">
                             <span className="font-bold text-xs text-slate-900">{percentExec.toFixed(0)}%</span>
                             <span className="text-muted-foreground text-[10px] whitespace-nowrap">
@@ -723,7 +723,7 @@ export const OrdersTable = ({
                               <button
                                 type="button"
                                 onClick={() => setSelectedOrderForAnalyses(order)}
-                                className="text-[10px] text-indigo-700 hover:text-indigo-900 hover:underline font-medium flex justify-between items-center w-full cursor-pointer text-left"
+                                className="text-[10px] text-blue-700 hover:text-blue-900 hover:underline font-medium flex justify-between items-center w-full cursor-pointer text-left"
                                 title="Clique para ver detalhes das análises laboratoriais"
                               >
                                 <span>🔬 Lab:</span>
@@ -734,7 +734,7 @@ export const OrdersTable = ({
                             <button
                               type="button"
                               onClick={() => setSelectedOrderForAnalyses(order)}
-                              className="text-[10px] text-indigo-700 hover:text-indigo-900 hover:underline font-medium flex justify-between items-center w-full cursor-pointer text-left pt-0.5 border-t border-muted/80"
+                              className="text-[10px] text-blue-700 hover:text-blue-900 hover:underline font-medium flex justify-between items-center w-full cursor-pointer text-left pt-0.5 border-t border-muted/80"
                               title="Clique para ver detalhes das análises laboratoriais"
                             >
                               <span>🔬 Lab:</span>
@@ -755,26 +755,26 @@ export const OrdersTable = ({
                     </TableCell>
 
                     {/* 4. Valor & Pagamento */}
-                    <TableCell className="px-3 py-3 align-middle whitespace-nowrap">
-                      <div className="font-bold text-slate-900 text-sm">
+                    <TableCell className="px-2 py-2.5 align-middle whitespace-nowrap">
+                      <div className="font-bold text-slate-900 text-xs">
                         {order.value || 'R$ 0,00'}
                       </div>
-                      <div className="mt-1 flex flex-col items-start gap-1 w-32">
-                        <span className={cn("inline-block px-2 py-0.5 rounded-full text-[11px] font-medium border", getPaymentBadge(order.payment))}>
+                      <div className="mt-1 flex flex-col items-start gap-1 w-24">
+                        <span className={cn("inline-block px-2 py-0.5 rounded-full text-[10px] font-medium border", getPaymentBadge(order.payment))}>
                           {order.payment}
                         </span>
                         <div
                           className="text-[10px] text-amber-800 font-semibold flex justify-between items-center pt-0.5 border-t border-muted/80 w-full"
                           title={`${paidPaymentCount} de ${totalPaymentCount} pagamentos/parcelas quitadas`}
                         >
-                          <span>💰 Pagamentos:</span>
+                          <span>💰 Pag.:</span>
                           <span className="font-bold">{paidPaymentCount}/{totalPaymentCount}</span>
                         </div>
                       </div>
                     </TableCell>
 
                     {/* 5. Responsável & Atribuição */}
-                    <TableCell className="px-3 py-3 align-middle text-xs">
+                    <TableCell className="px-2 py-2.5 align-middle text-xs">
                       {(() => {
                         const resp = order.responsibleName || order.creatorName || (order as any).userName || "Sistema";
                         const creator = order.creatorName || (order as any).userName;
@@ -786,15 +786,15 @@ export const OrdersTable = ({
 
                         return (
                           <div className="space-y-1">
-                            <div className="font-medium text-foreground flex items-center gap-1.5">
+                            <div className="font-medium text-foreground flex items-center gap-1">
                               <span className="text-slate-500">👤</span>
-                              <span className="truncate max-w-[130px]" title={resp}>
+                              <span className="truncate max-w-[90px]" title={resp}>
                                 {resp}
                               </span>
                             </div>
                             {isTransferred ? (
                               <span
-                                className="inline-flex items-center gap-1 text-[10px] font-medium bg-amber-50 text-amber-800 border border-amber-200/80 px-1.5 py-0.5 rounded"
+                                className="inline-flex items-center gap-1 text-[10px] font-medium bg-amber-50 text-amber-800 border border-amber-200/80 px-1.5 py-0.5 rounded truncate max-w-[90px]"
                                 title={`Atribuído para ${resp}. Criado originalmente por: ${creator}`}
                               >
                                 ↳ De: {creator}
@@ -810,10 +810,13 @@ export const OrdersTable = ({
                     </TableCell>
 
                     {/* 6. Status do Pedido */}
-                    <TableCell className="px-3 py-3 align-middle">
+                    <TableCell className="px-2 py-2.5 align-middle whitespace-nowrap">
                       <div className="flex flex-col items-start gap-1">
-                        <span className={cn("inline-block px-2.5 py-1 rounded-full text-xs font-semibold border whitespace-nowrap", getStatusBadge(order.status))}>
-                          {order.status === "Pendente" ? "Aguardando Aprovação" : order.status}
+                        <span
+                          className={cn("inline-block px-2 py-0.5 rounded-full text-[11px] font-semibold border whitespace-nowrap", getStatusBadge(order.status))}
+                          title={order.status === "Pendente" ? "Aguardando Aprovação" : order.status}
+                        >
+                          {order.status === "Pendente" ? "Aguard. Aprov." : order.status}
                         </span>
                         {String(order.id).startsWith("offline-") && (
                           <span className="inline-block px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-100 text-amber-900 border border-amber-300 whitespace-nowrap">
@@ -824,7 +827,7 @@ export const OrdersTable = ({
                     </TableCell>
 
                     {/* 6. Ações */}
-                    <TableCell className="px-3 py-3 align-middle text-right whitespace-nowrap">
+                    <TableCell className="px-2 py-2.5 align-middle text-right whitespace-nowrap">
                       {renderOrderActions(order)}
                     </TableCell>
                   </TableRow>

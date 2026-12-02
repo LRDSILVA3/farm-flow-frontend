@@ -11,7 +11,7 @@ import { Pagination, PaginationContent, PaginationItem, PaginationLink, Paginati
 import { Edit, Search, Plus, Trash2, Layers, CheckCircle2, Download, Tag, X, RefreshCw, FlaskConical, Hash, Calendar, Filter } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { api } from "@/services/api";
-import { getLocalDateISO } from "@/lib/utils";
+import { getLocalDateISO, formatDateBR, DEFAULT_LABORATORIES, getLaboratoriesFromCollaborators } from "@/lib/utils";
 import { ImportOrderAnalysesDialog } from "./analyses/ImportOrderAnalysesDialog";
 import { SampleLabelsDialog } from "./analyses/SampleLabelsDialog";
 import { DeleteConfirmDialog } from "./settings/DeleteConfirmDialog";
@@ -57,12 +57,7 @@ const AnalisesPrincipalPage = () => {
   const [clients, setClients] = useState<{id: string; name: string}[]>([]);
   const [farms, setFarms] = useState<{id: string; name: string; client_id?: string}[]>([]);
 
-  const collaboratorsConfig = [
-    { id: "1", name: "Laboratório Solo Forte" },
-    { id: "2", name: "Laboratório AgroAnálises" },
-    { id: "3", name: "IBRA Análises de Solo" },
-    { id: "4", name: "Laboratório Coodetec" }
-  ];
+  const [collaboratorsConfig, setCollaboratorsConfig] = useState<Array<{ id: string; name: string }>>(DEFAULT_LABORATORIES);
 
   const [searchTerm, setSearchTerm] = useState("");
   const [collaboratorFilter, setCollaboratorFilter] = useState("");
@@ -140,11 +135,18 @@ const AnalisesPrincipalPage = () => {
   const fetchData = async () => {
     try {
       setLoading(true);
-      const [analysesRes, clientsRes, farmsRes] = await Promise.all([
+      const [analysesRes, clientsRes, farmsRes, collaboratorsRes] = await Promise.all([
         api.get<any[]>('/analyses').catch(() => []),
         api.get<any[]>('/clients').catch(() => []),
-        api.get<any[]>('/farms').catch(() => [])
+        api.get<any[]>('/farms').catch(() => []),
+        api.get<any[]>('/collaborators').catch(() => [])
       ]);
+
+      const dbLabs = getLaboratoriesFromCollaborators(collaboratorsRes);
+      setCollaboratorsConfig(dbLabs);
+      if (dbLabs.length > 0 && !dbLabs.some((l) => l.name === batchCollaborator)) {
+        setBatchCollaborator(dbLabs[0].name);
+      }
 
       const mapped: AnalysisExecution[] = (Array.isArray(analysesRes) ? analysesRes : []).map(a => ({
         id: a.id,
@@ -476,9 +478,9 @@ const AnalisesPrincipalPage = () => {
       case "Executando":
         return <Badge className="bg-blue-100 text-blue-800 border-none">Executando</Badge>;
       case "Recebido":
-        return <Badge className="bg-purple-100 text-purple-800 border-none">Recebido</Badge>;
+        return <Badge variant="outline" className="bg-blue-50 text-blue-700 border-blue-300">Recebido</Badge>;
       case "Enviado":
-        return <Badge className="bg-yellow-100 text-yellow-800 border-none">Enviado</Badge>;
+        return <Badge variant="outline" className="bg-amber-50 text-amber-800 border-amber-300">Enviado</Badge>;
       default:
         return <Badge variant="outline">{status}</Badge>;
     }
@@ -488,18 +490,18 @@ const AnalisesPrincipalPage = () => {
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
-          <h2 className="text-2xl font-bold tracking-tight">Gestão de Análises de Solo & Foliar</h2>
-          <p className="text-muted-foreground text-sm">
+          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900">Gestão de Análises de Solo & Foliar</h1>
+          <p className="text-sm text-slate-500 mt-0.5">
             Lançamento em lote por fazenda, controle de remessas e laudos laboratoriais.
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
           <Button
             variant="outline"
-            className="border-indigo-600 text-indigo-700 hover:bg-indigo-50 shadow-sm gap-2"
+            className="border-slate-300 text-slate-700 hover:bg-slate-50 shadow-sm gap-2"
             onClick={() => setShowLabelsModal(true)}
           >
-            <Tag className="h-4 w-4" />
+            <Tag className="h-4 w-4 text-emerald-600" />
             Emitir Etiquetas (TrackMaker CSV)
           </Button>
           <Button
@@ -511,7 +513,7 @@ const AnalisesPrincipalPage = () => {
             Importar de Pedido (Parcial / Total)
           </Button>
           <Button 
-            className="bg-green-600 hover:bg-green-700 shadow-sm gap-2"
+            className="bg-green-600 hover:bg-green-700 text-white shadow-sm gap-2"
             onClick={handleOpenBatchModal}
           >
             <Layers className="h-4 w-4" />
@@ -520,11 +522,11 @@ const AnalisesPrincipalPage = () => {
         </div>
       </div>
 
-      <Card>
+      <Card className="shadow-sm border-slate-200/80 bg-white">
         <CardHeader>
           <div className="flex items-center justify-between">
-            <CardTitle className="text-lg flex items-center gap-2">
-              <Filter className="h-5 w-5 text-indigo-600" />
+            <CardTitle className="text-lg flex items-center gap-2 text-slate-900">
+              <Filter className="h-5 w-5 text-emerald-600" />
               Filtros e Busca
             </CardTitle>
             {(searchTerm || collaboratorFilter || statusFilter.length > 0 || materialFilter || typeFilter || dateFrom || dateTo) && (
@@ -597,12 +599,12 @@ const AnalisesPrincipalPage = () => {
             </div>
 
             {/* Linha 2: Material, Tipo de Análise e Intervalo de Datas */}
-            <div className="grid grid-cols-1 md:grid-cols-4 gap-3 pt-1 border-t border-slate-100">
+            <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-5 gap-3 pt-1 border-t border-slate-100">
               {/* Filtro por Material (Ponto 1 & 13) */}
               <div>
                 <Label className="text-[11px] text-muted-foreground mb-1 block font-semibold">Material:</Label>
                 <Select value={materialFilter || "all"} onValueChange={(val) => { setMaterialFilter(val === "all" ? "" : val); setAnalysesPage(1); }}>
-                  <SelectTrigger className="h-8 text-xs bg-white">
+                  <SelectTrigger className="h-9 text-xs bg-background">
                     <SelectValue placeholder="Todos os Materiais" />
                   </SelectTrigger>
                   <SelectContent>
@@ -620,7 +622,7 @@ const AnalisesPrincipalPage = () => {
               <div>
                 <Label className="text-[11px] text-muted-foreground mb-1 block font-semibold">Tipo de Análise:</Label>
                 <Select value={typeFilter || "all"} onValueChange={(val) => { setTypeFilter(val === "all" ? "" : val); setAnalysesPage(1); }}>
-                  <SelectTrigger className="h-8 text-xs bg-white">
+                  <SelectTrigger className="h-9 text-xs bg-background">
                     <SelectValue placeholder="Todos os Tipos" />
                   </SelectTrigger>
                   <SelectContent>
@@ -636,7 +638,7 @@ const AnalisesPrincipalPage = () => {
               <div>
                 <Label className="text-[11px] text-muted-foreground mb-1 block font-semibold">Referência de Data:</Label>
                 <Select value={dateFieldType} onValueChange={(val: any) => setDateFieldType(val)}>
-                  <SelectTrigger className="h-8 text-xs bg-white">
+                  <SelectTrigger className="h-9 text-xs bg-background">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -648,22 +650,22 @@ const AnalisesPrincipalPage = () => {
               </div>
 
               {/* Período De / Até (Ponto 12) */}
-              <div>
+              <div className="md:col-span-3 lg:col-span-2">
                 <Label className="text-[11px] text-muted-foreground mb-1 block font-semibold">Período (De / Até):</Label>
-                <div className="flex items-center gap-1.5 flex-wrap">
+                <div className="flex items-center gap-2 flex-wrap sm:flex-nowrap">
                   <Input
                     type="date"
                     value={dateFrom}
                     onChange={(e) => { setDateFrom(e.target.value); setAnalysesPage(1); }}
-                    className="h-8 text-xs px-2.5 bg-white flex-1 min-w-[145px]"
+                    className="h-9 text-xs w-[155px] min-w-[155px] px-2.5 pr-1.5 bg-background"
                     title="Data Inicial"
                   />
-                  <span className="text-muted-foreground text-xs">até</span>
+                  <span className="text-muted-foreground text-xs shrink-0">até</span>
                   <Input
                     type="date"
                     value={dateTo}
                     onChange={(e) => { setDateTo(e.target.value); setAnalysesPage(1); }}
-                    className="h-8 text-xs px-2.5 bg-white flex-1 min-w-[145px]"
+                    className="h-9 text-xs w-[155px] min-w-[155px] px-2.5 pr-1.5 bg-background"
                     title="Data Final"
                   />
                 </div>
@@ -674,12 +676,12 @@ const AnalisesPrincipalPage = () => {
         <CardContent>
           {/* Barra de Edição em Lote (Status e Número de OS) */}
           {selectedIds.length > 0 && (
-            <div className="mb-4 p-3 rounded-lg border border-indigo-200 bg-indigo-50/70 flex flex-col xl:flex-row items-start xl:items-center justify-between gap-3">
+            <div className="mb-4 p-3 rounded-lg border border-emerald-200 bg-emerald-50/70 flex flex-col xl:flex-row items-start xl:items-center justify-between gap-3">
               <div className="flex items-center gap-2 flex-wrap">
-                <Badge className="bg-indigo-600 text-white text-xs font-semibold">
+                <Badge className="bg-emerald-600 text-white text-xs font-semibold">
                   {selectedIds.length} {selectedIds.length === 1 ? "análise selecionada" : "análises selecionadas"}
                 </Badge>
-                <span className="text-xs text-indigo-900 font-medium">
+                <span className="text-xs text-emerald-900 font-medium">
                   ({analyses.filter((a) => selectedIds.includes(a.id)).reduce((acc, a) => acc + (Number(a.quantity) || 0), 0)} pts no total)
                 </span>
               </div>
@@ -708,7 +710,7 @@ const AnalisesPrincipalPage = () => {
                       type="date"
                       value={bulkDate}
                       onChange={(e) => setBulkDate(e.target.value)}
-                      className="h-8 w-[148px] min-w-[148px] px-2.5 text-xs bg-white"
+                      className="h-8 w-[155px] min-w-[155px] px-2.5 pr-1.5 text-xs bg-background"
                       title={
                         bulkStatus === "Enviado"
                           ? "Data de Envio"
@@ -724,7 +726,7 @@ const AnalisesPrincipalPage = () => {
                     size="sm"
                     onClick={handleBulkStatusUpdate}
                     disabled={isBulkUpdating}
-                    className="h-8 bg-indigo-600 hover:bg-indigo-700 text-white text-xs gap-1.5"
+                    className="h-8 bg-emerald-600 hover:bg-emerald-700 text-white text-xs gap-1.5"
                   >
                     {isBulkUpdating ? (
                       <RefreshCw className="h-3.5 w-3.5 animate-spin" />
@@ -786,53 +788,53 @@ const AnalisesPrincipalPage = () => {
             </div>
           ) : (
             <div className="rounded-md border overflow-x-auto">
-              <Table>
+              <Table className="w-full text-xs">
                 <TableHeader>
                   <TableRow>
-                    <TableHead className="w-10 text-center">
+                    <TableHead className="w-9 px-2 text-center">
                       <input
                         type="checkbox"
                         checked={allCurrentSelected}
                         onChange={toggleSelectAllCurrent}
                         aria-label="Selecionar todas as análises da página"
-                        className="h-4 w-4 rounded border-gray-300 cursor-pointer accent-indigo-600"
+                        className="h-4 w-4 rounded border-gray-300 cursor-pointer accent-emerald-600"
                       />
                     </TableHead>
-                    <TableHead>Tipo / Material</TableHead>
-                    <TableHead>Nº OS Lab</TableHead>
-                    <TableHead>Cliente / Fazenda</TableHead>
-                    <TableHead>Laboratório</TableHead>
-                    <TableHead>Qtd Amostras</TableHead>
-                    <TableHead>Status</TableHead>
-                    <TableHead>Datas</TableHead>
-                    <TableHead className="text-right">Ações</TableHead>
+                    <TableHead className="px-2">Tipo / Material</TableHead>
+                    <TableHead className="px-2">Nº OS Lab</TableHead>
+                    <TableHead className="px-2">Cliente / Fazenda</TableHead>
+                    <TableHead className="px-2">Laboratório</TableHead>
+                    <TableHead className="px-2">Amostras</TableHead>
+                    <TableHead className="px-2">Status</TableHead>
+                    <TableHead className="px-2">Datas</TableHead>
+                    <TableHead className="px-2 text-right">Ações</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {currentAnalyses.map((a) => {
                     const isSelected = selectedIds.includes(a.id);
                     return (
-                    <TableRow key={a.id} className={isSelected ? "bg-indigo-50/40" : undefined}>
-                      <TableCell className="text-center">
+                    <TableRow key={a.id} className={isSelected ? "bg-primary/5" : undefined}>
+                      <TableCell className="px-2 text-center">
                         <input
                           type="checkbox"
                           checked={isSelected}
                           onChange={() => toggleSelectId(a.id)}
                           aria-label={`Selecionar análise ${a.analysisName}`}
-                          className="h-4 w-4 rounded border-gray-300 cursor-pointer accent-indigo-600"
+                          className="h-4 w-4 rounded border-gray-300 cursor-pointer accent-emerald-600"
                         />
                       </TableCell>
-                      <TableCell>
+                      <TableCell className="px-2 py-2.5">
                         <div className="flex items-center gap-1.5 flex-wrap">
-                          <Badge variant="outline" className="bg-emerald-50 text-emerald-800 border-emerald-300 font-medium">
+                          <Badge variant="outline" className="bg-emerald-50 text-emerald-800 border-emerald-300 font-medium text-[11px]">
                             {a.analysisName}
                           </Badge>
                           {getMaterialBadge(a.material)}
                         </div>
                       </TableCell>
-                      <TableCell>
+                      <TableCell className="px-2 py-2.5">
                         {a.labOsNumber ? (
-                          <span className="font-mono text-xs font-semibold px-2 py-0.5 rounded bg-slate-100 border border-slate-300 text-slate-800 inline-flex items-center gap-0.5">
+                          <span className="font-mono text-xs font-semibold px-1.5 py-0.5 rounded bg-slate-100 border border-slate-300 text-slate-800 inline-flex items-center gap-0.5">
                             <Hash className="w-2.5 h-2.5 text-slate-500" />
                             {a.labOsNumber}
                           </span>
@@ -840,7 +842,7 @@ const AnalisesPrincipalPage = () => {
                           <span className="text-muted-foreground text-xs">-</span>
                         )}
                       </TableCell>
-                      <TableCell>
+                      <TableCell className="px-2 py-2.5">
                         <div className="font-medium flex items-center gap-1.5">
                           <span>{a.clientName}</span>
                           {a.isPartialImport && (
@@ -854,34 +856,34 @@ const AnalisesPrincipalPage = () => {
                           {a.plotName && a.plotName !== "Geral" ? ` • ${a.plotName}` : ""}
                         </div>
                       </TableCell>
-                      <TableCell>{a.collaborator}</TableCell>
-                      <TableCell>
-                        <span className="font-bold text-sm bg-muted/60 px-2 py-0.5 rounded">
+                      <TableCell className="px-2 py-2.5">{a.collaborator}</TableCell>
+                      <TableCell className="px-2 py-2.5">
+                        <span className="font-bold text-xs bg-muted/60 px-1.5 py-0.5 rounded whitespace-nowrap">
                           {a.quantity} pts
                         </span>
                       </TableCell>
-                      <TableCell>{getStatusBadge(a.status)}</TableCell>
-                      <TableCell>
+                      <TableCell className="px-2 py-2.5">{getStatusBadge(a.status)}</TableCell>
+                      <TableCell className="px-2 py-2.5 whitespace-nowrap">
                         <div className="text-xs space-y-0.5">
                           <div>
                             <span className="text-muted-foreground text-[10px]">Envio: </span>
-                            <span className="font-medium text-slate-700">{a.sendDate ? new Date(a.sendDate).toLocaleDateString('pt-BR') : "-"}</span>
+                            <span className="font-medium text-slate-700">{formatDateBR(a.sendDate)}</span>
                           </div>
                           {a.receiptDate && (
                             <div>
                               <span className="text-muted-foreground text-[10px]">Rec: </span>
-                              <span className="font-medium text-purple-700">{new Date(a.receiptDate).toLocaleDateString('pt-BR')}</span>
+                              <span className="font-medium text-blue-700">{formatDateBR(a.receiptDate)}</span>
                             </div>
                           )}
                           {a.completionDate && (
                             <div>
                               <span className="text-muted-foreground text-[10px]">Laudo: </span>
-                              <span className="font-medium text-emerald-700">{new Date(a.completionDate).toLocaleDateString('pt-BR')}</span>
+                              <span className="font-medium text-emerald-700">{formatDateBR(a.completionDate)}</span>
                             </div>
                           )}
                         </div>
                       </TableCell>
-                      <TableCell className="text-right">
+                      <TableCell className="px-2 py-2.5 text-right">
                         <div className="flex justify-end gap-1">
                           <Button
                             variant="ghost"

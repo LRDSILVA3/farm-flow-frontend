@@ -5,7 +5,7 @@ import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Badge } from "@/components/ui/badge";
 import { Label } from "@/components/ui/label";
-import { Search, ChevronDown, Check, X, MapPin } from "lucide-react";
+import { Search, ChevronDown, Check, X, MapPin, Plus } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 export interface Plot {
@@ -21,6 +21,7 @@ interface PlotSelectProps {
   onValueChange?: (value: string) => void;
   plots: Plot[];
   disabled: boolean;
+  onCreateNew?: () => void;
 }
 
 export const PlotSelect: React.FC<PlotSelectProps> = ({
@@ -30,6 +31,7 @@ export const PlotSelect: React.FC<PlotSelectProps> = ({
   onValueChange,
   plots,
   disabled,
+  onCreateNew,
 }) => {
   const [open, setOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState("");
@@ -151,7 +153,7 @@ export const PlotSelect: React.FC<PlotSelectProps> = ({
           <Button
             type="button"
             variant="outline"
-            disabled={disabled || plots.length === 0}
+            disabled={disabled || (plots.length === 0 && !onCreateNew)}
             className={cn(
               "w-full justify-between text-xs h-9 font-normal bg-card hover:bg-muted/50 border",
               selectedPlotsObjects.length > 0 && "text-foreground font-medium"
@@ -165,7 +167,7 @@ export const PlotSelect: React.FC<PlotSelectProps> = ({
           </Button>
         </PopoverTrigger>
 
-        <PopoverContent className="w-80 p-2 text-xs" align="start">
+        <PopoverContent className="z-[60] w-80 p-2 text-xs" align="start">
           {/* Campo de Busca */}
           <div className="flex items-center px-2 py-1 border rounded-md mb-2 bg-muted/20">
             <Search className="h-3.5 w-3.5 mr-1.5 opacity-50 shrink-0" />
@@ -251,15 +253,32 @@ export const PlotSelect: React.FC<PlotSelectProps> = ({
           </div>
 
           {/* Rodapé com Resumo e Ação de Fechar */}
-          <div className="pt-2 mt-1 border-t flex justify-between items-center text-[11px] text-muted-foreground">
-            <span>
-              Total: <strong>{totalSelectedAreaHa.toFixed(1)} ha</strong> ({selectedPlotsObjects.length} talhões)
-            </span>
+          <div className="pt-2 mt-1 border-t flex justify-between items-center gap-2 text-[11px] text-muted-foreground">
+            {onCreateNew ? (
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                className="h-7 text-xs font-semibold text-primary px-2 hover:bg-primary/10 gap-1"
+                onClick={() => {
+                  setOpen(false);
+                  setSearchTerm("");
+                  onCreateNew();
+                }}
+              >
+                <Plus className="h-3.5 w-3.5" />
+                Novo Talhão
+              </Button>
+            ) : (
+              <span>
+                Total: <strong>{totalSelectedAreaHa.toFixed(1)} ha</strong> ({selectedPlotsObjects.length} talhões)
+              </span>
+            )}
             <Button
               type="button"
               size="sm"
               variant="ghost"
-              className="h-6 text-xs text-primary px-2 hover:bg-primary/10"
+              className="h-7 text-xs text-primary px-2 hover:bg-primary/10"
               onClick={() => setOpen(false)}
             >
               Concluir

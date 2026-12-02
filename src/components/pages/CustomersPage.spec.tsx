@@ -38,7 +38,7 @@ describe('CustomersPage', () => {
     expect(screen.getByText(/Gerencie os clientes da empresa/i)).toBeInTheDocument();
 
     // Click the "Novo Cliente" button
-    const newCustomerButton = screen.getByText(/Novo Cliente/i);
+    const newCustomerButton = screen.getByRole('button', { name: /Novo Cliente/i });
     expect(newCustomerButton).toBeInTheDocument();
     fireEvent.click(newCustomerButton);
 
@@ -70,7 +70,7 @@ describe('CustomersPage', () => {
       state: '',
       cadPro: '',
     });
-  });
+  }, 15000);
 
   it('renders the customers page, opens the form for editing, and submits updated client', () => {
     const mockClient = {

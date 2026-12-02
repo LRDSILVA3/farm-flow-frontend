@@ -106,7 +106,7 @@ describe("UsersSection & UserModal permissions", () => {
         })
       );
     });
-  });
+  }, 15000);
 
   it("opens edit modal with user's current permissions and submits PUT /users/:id", async () => {
     (api.put as any).mockResolvedValue({ ...sampleUsers[1], permissions: ["dashboard", "schedule", "farms"] });

@@ -52,6 +52,10 @@ import { SoilSamplingService } from "@/services/SoilSamplingService";
 import { useCostVariables } from "@/hooks/useCostVariables";
 import { cn, getLocalDateISO } from "@/lib/utils";
 import { MultiStatusFilter } from "@/components/ui/multi-status-filter";
+import { CollaboratorModal } from "./settings/CollaboratorModal";
+import { EquipmentModal } from "./settings/EquipmentModal";
+import { useCollaborators } from "@/hooks/useCollaborators";
+import { useEquipment } from "@/hooks/useEquipment";
 import { useAreaUnit } from "@/hooks/useAreaUnit";
 import { AreaUnitToggle } from "@/components/ui/area-unit-toggle";
 
@@ -130,7 +134,7 @@ const getStatusBadge = (status: string): string => {
     case "aprovado":
       return "bg-blue-100 text-blue-800 border-blue-200";
     case "agendado":
-      return "bg-purple-100 text-purple-800 border-purple-200";
+      return "bg-sky-100 text-sky-800 border-sky-200";
     case "cancelado":
       return "bg-red-100 text-red-800 border-red-200";
     default:
@@ -310,6 +314,44 @@ export const SchedulePage = () => {
 
   const [collaboratorsList, setCollaboratorsList] = useState<CollaboratorOption[]>([]);
   const [equipmentList, setEquipmentList] = useState<EquipmentOption[]>([]);
+
+  const {
+    showCollaboratorForm,
+    setShowCollaboratorForm,
+    editingCollaborator,
+    collaboratorFormData,
+    handleCollaboratorInputChange,
+    handleCollaboratorSubmit: submitCollaboratorForm,
+    resetCollaboratorForm,
+  } = useCollaborators();
+
+  const {
+    showEquipmentForm,
+    setShowEquipmentForm,
+    editingEquipment,
+    equipmentFormData,
+    handleEquipmentSubmit: submitEquipmentForm,
+    resetEquipmentForm,
+    handleEquipmentInputChange,
+  } = useEquipment();
+
+  const handleQuickCollaboratorSubmit = async (e: React.FormEvent) => {
+    const createdName = collaboratorFormData.name?.trim();
+    await submitCollaboratorForm(e);
+    await fetchCollaborators();
+    if (createdName) {
+      setTimeout(() => setSplitOperator(createdName), 50);
+    }
+  };
+
+  const handleQuickEquipmentSubmit = async (e: React.FormEvent) => {
+    const createdName = equipmentFormData.name?.trim();
+    await submitEquipmentForm(e);
+    await fetchEquipment();
+    if (createdName) {
+      setTimeout(() => setSplitEquipment(createdName), 50);
+    }
+  };
   const [farmsList, setFarmsList] = useState<any[]>([]);
 
   // Modais
@@ -685,7 +727,30 @@ export const SchedulePage = () => {
       percent: number;
       status: string;
       scheduledDate: string;
+      collaborators: string[];
+      equipmentNames: string[];
+      scheduleDescription?: string;
     }> = [];
+
+    const hasSchedulePlots = (s: any) =>
+      (Array.isArray(s?.plotNames) && s.plotNames.length > 0) ||
+      (s?.plotName !== undefined && s?.plotName !== null && String(s.plotName).trim() !== '');
+
+    const matchesSchedulePlot = (s: any, targetNorm: string) => {
+      if (Array.isArray(s?.plotNames) && s.plotNames.length > 0) {
+        if (s.plotNames.some((pn: any) => String(pn).toLowerCase().trim() === targetNorm)) {
+          return true;
+        }
+      }
+      if (s?.plotName !== undefined && s?.plotName !== null) {
+        const raw = String(s.plotName).trim();
+        if (raw.toLowerCase() === targetNorm) return true;
+        if (raw.includes(',') && raw.split(',').some((part) => part.toLowerCase().trim() === targetNorm)) {
+          return true;
+        }
+      }
+      return false;
+    };
 
     filteredExecutions.forEach((exec) => {
       const rawPlots = Array.isArray(exec.rawOrder?.plots)
@@ -742,10 +807,34 @@ export const SchedulePage = () => {
         const remaining = Math.max(0, plotArea - plotExec);
         const percent = plotArea > 0 ? Math.min(100, Math.round((plotExec / plotArea) * 100)) : (totalOrdExec > 0 ? 100 : 0);
 
-        const schedForPlot = (exec.schedules || []).find(
-          (s: any) => s && s.plotName !== undefined && s.plotName !== null && String(s.plotName).toLowerCase().trim() === plotNameNorm
-        );
-        const schedDate = schedForPlot?.scheduledDate || schedForPlot?.date || exec.scheduledDate;
+        const schedulesList = Array.isArray(exec.schedules) ? exec.schedules : [];
+        const hasPlotSpecificSchedules = schedulesList.some(hasSchedulePlots);
+
+        const plotSpecificMatches = schedulesList
+          .filter((s: any) => matchesSchedulePlot(s, plotNameNorm))
+          .sort((a: any, b: any) => String(a?.scheduledDate || a?.date || '').localeCompare(String(b?.scheduledDate || b?.date || '')));
+
+        const generalMatches = schedulesList
+          .filter((s: any) => !hasSchedulePlots(s))
+          .sort((a: any, b: any) => String(a?.scheduledDate || a?.date || '').localeCompare(String(b?.scheduledDate || b?.date || '')));
+
+        const schedForPlot = plotSpecificMatches[0] || (!hasPlotSpecificSchedules ? generalMatches[0] : undefined);
+
+        const schedDate = schedForPlot
+          ? (schedForPlot.scheduledDate || schedForPlot.date || '')
+          : (schedulesList.length === 0 ? '' : (hasPlotSpecificSchedules ? '' : exec.scheduledDate));
+
+        const rowCollaborators = schedForPlot
+          ? (Array.isArray(schedForPlot.collaborators)
+              ? schedForPlot.collaborators
+              : (schedForPlot.collaboratorName ? [schedForPlot.collaboratorName] : []))
+          : (!hasPlotSpecificSchedules ? exec.collaborators : []);
+
+        const rowEquipmentNames = schedForPlot
+          ? (Array.isArray(schedForPlot.equipmentNames)
+              ? schedForPlot.equipmentNames
+              : (schedForPlot.equipmentName ? [schedForPlot.equipmentName] : []))
+          : (!hasPlotSpecificSchedules ? exec.equipmentNames : []);
 
         let rowStatus = exec.status;
         if (exec.status !== 'Cancelado') {
@@ -765,6 +854,9 @@ export const SchedulePage = () => {
           percent,
           status: rowStatus,
           scheduledDate: schedDate,
+          collaborators: rowCollaborators,
+          equipmentNames: rowEquipmentNames,
+          scheduleDescription: schedForPlot?.stageName || schedForPlot?.description || schedForPlot?.notes,
         });
       });
     });
@@ -1019,6 +1111,16 @@ export const SchedulePage = () => {
     const areaNum = parseFloat(partialExecutionForm.executedArea);
     if (isNaN(areaNum) || areaNum <= 0) {
       toast({ title: "Área inválida", description: "Informe uma área válida maior que 0.", variant: "destructive" });
+      return;
+    }
+
+    const remainingArea = Math.max(0, selectedExecution.area - selectedExecution.executedArea);
+    if (areaNum > remainingArea + 0.001) {
+      toast({
+        title: "Área excede o saldo restante",
+        description: `A área informada (${areaNum.toFixed(2)} ha) é maior que o saldo restante (${remainingArea.toFixed(2)} ha).`,
+        variant: "destructive"
+      });
       return;
     }
 
@@ -1305,9 +1407,21 @@ export const SchedulePage = () => {
     }
 
     try {
+      const alreadyPaidAmount = Number(
+        selectedExecution.rawOrder?.paid_amount ?? selectedExecution.rawOrder?.paidAmount ?? 0
+      );
+      const isAlreadyPaid =
+        selectedExecution.paymentStatus === "Pago" ||
+        (finalValNum > 0 && alreadyPaidAmount >= finalValNum - 0.01);
+      const preservedPayment = isAlreadyPaid
+        ? "Pago"
+        : alreadyPaidAmount > 0
+        ? "Parcial"
+        : "Aguardando";
+
       await api.put(`/orders/${selectedExecution.id}`, {
         status: "Concluído",
-        payment: "Aguardando",
+        payment: preservedPayment,
         value: finalValNum,
         financial_notes: financeCompletionForm.adjustmentNote,
         ...(financeCompletionForm.actualSentSamples > 0 ? { executed_samples: financeCompletionForm.actualSentSamples } : {})
@@ -1426,7 +1540,7 @@ export const SchedulePage = () => {
       unitPrice: number;
     }> = [];
 
-    if (service.includes("solo") || service.includes("ap") || service.includes("amostragem")) {
+    if ((service.includes("solo") || /\bap\b/.test(service) || service.includes("amostragem")) && !service.includes("aplica") && !service.includes("atv")) {
       let calcCompleta = 0;
       let calcMacro = 0;
       let calc20_40 = 0;
@@ -1953,14 +2067,14 @@ export const SchedulePage = () => {
                   type="date"
                   value={dateFrom}
                   onChange={(e) => setDateFrom(e.target.value)}
-                  className="text-xs bg-background h-9 w-[150px] min-w-[150px] px-2.5 pr-1.5"
+                  className="text-xs bg-background h-9 w-[155px] min-w-[155px] px-2.5 pr-1.5"
                   title="Data Inicial"
                 />
                 <Input
                   type="date"
                   value={dateTo}
                   onChange={(e) => setDateTo(e.target.value)}
-                  className="text-xs bg-background h-9 w-[150px] min-w-[150px] px-2.5 pr-1.5"
+                  className="text-xs bg-background h-9 w-[155px] min-w-[155px] px-2.5 pr-1.5"
                   title="Data Final"
                 />
               </div>
@@ -2108,7 +2222,7 @@ export const SchedulePage = () => {
                       <Button
                         variant="ghost"
                         size="sm"
-                        className="h-8 px-2 text-xs text-indigo-600 hover:bg-indigo-50"
+                        className="h-8 px-2 text-xs text-blue-600 hover:bg-blue-50"
                         onClick={() => openIncludeAnalysesModal(execution)}
                       >
                         <FlaskConical className="h-3.5 w-3.5 mr-1" />
@@ -2148,15 +2262,15 @@ export const SchedulePage = () => {
               <div className="overflow-x-auto">
                 <Table className="w-full text-xs">
                   <TableHeader>
-                    <TableRow>
-                      <TableHead className="px-2.5 min-w-[170px]">Cliente / Fazenda</TableHead>
-                      <TableHead className="px-2.5 min-w-[160px]">Talhão / Área</TableHead>
-                      <TableHead className="px-2.5 min-w-[150px]">Serviço</TableHead>
-                      <TableHead className="px-2.5 min-w-[160px]">Execução / Progresso</TableHead>
-                      <TableHead className="px-2.5">Data</TableHead>
-                      <TableHead className="px-2.5">Equipe / Equip.</TableHead>
-                      <TableHead className="px-2.5">Status</TableHead>
-                      <TableHead className="px-2.5 text-right">Ações</TableHead>
+                    <TableRow className="bg-slate-50/80 hover:bg-slate-50/80">
+                      <TableHead className="px-2.5 whitespace-nowrap min-w-[145px]">Cliente / Fazenda</TableHead>
+                      <TableHead className="px-2 whitespace-nowrap">Talhão / Área</TableHead>
+                      <TableHead className="px-2 whitespace-nowrap">Serviço</TableHead>
+                      <TableHead className="px-2 whitespace-nowrap min-w-[125px]">Progresso</TableHead>
+                      <TableHead className="px-2 whitespace-nowrap">Data</TableHead>
+                      <TableHead className="px-2 whitespace-nowrap">Equipe</TableHead>
+                      <TableHead className="px-2 whitespace-nowrap">Status</TableHead>
+                      <TableHead className="px-2.5 whitespace-nowrap text-right">Ações</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -2179,8 +2293,8 @@ export const SchedulePage = () => {
                         return (
                           <TableRow key={row.rowId} className="hover:bg-muted/40">
                             {/* Cliente / Fazenda */}
-                            <TableCell className="px-2.5 py-3 min-w-[170px]">
-                              <div className="font-semibold text-foreground text-xs sm:text-sm leading-snug">{execution.clientName}</div>
+                            <TableCell className="px-2.5 py-2.5 min-w-[145px]">
+                              <div className="font-semibold text-foreground text-xs leading-snug">{execution.clientName}</div>
                               <div className="text-xs text-muted-foreground leading-snug mt-0.5">{execution.farmName}</div>
                               {execution.city && execution.city !== "-" && (
                                 <div className="text-[11px] text-muted-foreground/80 mt-0.5">
@@ -2190,25 +2304,25 @@ export const SchedulePage = () => {
                             </TableCell>
 
                             {/* Talhão / Área */}
-                            <TableCell className="px-2.5 py-3 min-w-[160px]">
-                              <div className="flex items-center gap-1.5 font-bold text-xs text-slate-900">
+                            <TableCell className="px-2 py-2.5 max-w-[130px]">
+                              <div className="flex items-center gap-1 font-bold text-xs text-slate-900">
                                 <MapPin className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
-                                <span>{plotName}</span>
+                                <span className="truncate" title={plotName}>{plotName}</span>
                               </div>
                               <div className="mt-1">
-                                <Badge variant="outline" className="text-[11px] font-semibold bg-emerald-50 text-emerald-800 border-emerald-200">
+                                <Badge variant="outline" className="text-[11px] font-semibold bg-emerald-50 text-emerald-800 border-emerald-200 whitespace-nowrap">
                                   📐 {formatArea(plotArea)}
                                 </Badge>
                               </div>
                             </TableCell>
 
                             {/* Serviço */}
-                            <TableCell className="px-2.5 py-3 font-medium text-xs max-w-[150px]">
-                              <div className="font-semibold text-slate-800">{formatServiceName(execution.serviceName)}</div>
+                            <TableCell className="px-2 py-2.5 font-medium text-xs max-w-[115px]">
+                              <div className="font-semibold text-slate-800 leading-snug">{formatServiceName(execution.serviceName)}</div>
                             </TableCell>
 
                             {/* Execução / Progresso */}
-                            <TableCell className="px-2.5 py-3 min-w-[160px]">
+                            <TableCell className="px-2 py-2.5 min-w-[125px]">
                               <div className="space-y-1">
                                 <div className="flex justify-between text-[11px] font-medium gap-1">
                                   <span className="whitespace-nowrap font-semibold">{formatArea(executedArea)} / {formatArea(plotArea)}</span>
@@ -2230,28 +2344,28 @@ export const SchedulePage = () => {
                             </TableCell>
 
                             {/* Data */}
-                            <TableCell className="px-2.5 py-3 whitespace-nowrap text-xs">
+                            <TableCell className="px-2 py-2.5 whitespace-nowrap text-xs">
                               {row.scheduledDate ? formatDate(row.scheduledDate) : "—"}
                             </TableCell>
 
                             {/* Equipe / Equipamento */}
-                            <TableCell className="px-2.5 py-3 max-w-[140px]">
+                            <TableCell className="px-2 py-2.5 max-w-[125px]">
                               <div className="space-y-1">
-                                {execution.collaborators.length > 0 && (
-                                  <div className="text-[11px] truncate" title={execution.collaborators.join(', ')}>
-                                    👤 {execution.collaborators.join(', ')}
+                                {row.collaborators.length > 0 && (
+                                  <div className="text-[11px] truncate" title={row.collaborators.join(', ')}>
+                                    👤 {row.collaborators.join(', ')}
                                   </div>
                                 )}
-                                {execution.equipmentNames.length > 0 && (
-                                  <div className="text-[10px] text-muted-foreground truncate" title={execution.equipmentNames.join(', ')}>
-                                    🚜 {execution.equipmentNames.join(', ')}
+                                {row.equipmentNames.length > 0 && (
+                                  <div className="text-[10px] text-muted-foreground truncate" title={row.equipmentNames.join(', ')}>
+                                    🚜 {row.equipmentNames.join(', ')}
                                   </div>
                                 )}
                               </div>
                             </TableCell>
 
                             {/* Status */}
-                            <TableCell className="px-2.5 py-3 whitespace-nowrap">
+                            <TableCell className="px-2 py-2.5 whitespace-nowrap">
                               <Badge
                                 variant="outline"
                                 className={`text-[10px] font-medium border ${getStatusBadge(status)}`}
@@ -2261,16 +2375,16 @@ export const SchedulePage = () => {
                             </TableCell>
 
                             {/* Ações */}
-                            <TableCell className="px-2.5 py-3 text-right whitespace-nowrap">
+                            <TableCell className="px-2 py-2.5 text-right whitespace-nowrap">
                               <div className="flex items-center justify-end gap-1">
                                 <Button
                                   variant="outline"
                                   size="sm"
                                   className={cn(
-                                    "h-7 px-2 text-xs border-indigo-200",
+                                    "h-7 px-1.5 text-[11px] border-blue-200",
                                     sentCount > 0
-                                      ? "text-indigo-700 bg-indigo-50/80 hover:bg-indigo-100 font-semibold border-indigo-300"
-                                      : "text-indigo-600 hover:text-indigo-700 hover:bg-indigo-50"
+                                      ? "text-blue-700 bg-blue-50/80 hover:bg-blue-100 font-semibold border-blue-300"
+                                      : "text-blue-600 hover:text-blue-700 hover:bg-blue-50"
                                   )}
                                   onClick={() => openIncludeAnalysesModal(execution)}
                                   title={sentCount > 0 ? `${sentCount} amostras enviadas` : "Análises"}
@@ -2282,11 +2396,11 @@ export const SchedulePage = () => {
                                   <Button
                                     variant="outline"
                                     size="sm"
-                                    className="h-7 px-2 text-xs font-medium"
+                                    className="h-7 px-1.5 text-[11px] font-medium"
                                     onClick={() => openExecutionModal(execution, plotName, remainingArea)}
                                     title={`Apontar execução em ${plotName}`}
                                   >
-                                    <Plus className="h-3.5 w-3.5 mr-1 text-emerald-600" />
+                                    <Plus className="h-3.5 w-3.5 mr-0.5 text-emerald-600" />
                                     Apontar
                                   </Button>
                                 )}
@@ -2294,11 +2408,11 @@ export const SchedulePage = () => {
                                 {!isCanceled && execution.status !== "Concluído" && (
                                   <Button
                                     size="sm"
-                                    className="h-7 px-2 text-xs bg-emerald-600 hover:bg-emerald-700 text-white"
+                                    className="h-7 px-1.5 text-[11px] bg-emerald-600 hover:bg-emerald-700 text-white"
                                     onClick={() => openFinanceCompletionModal(execution)}
                                     title="Concluir serviço"
                                   >
-                                    <DollarSign className="h-3.5 w-3.5 mr-1" />
+                                    <DollarSign className="h-3.5 w-3.5 mr-0.5" />
                                     Concluir
                                   </Button>
                                 )}
@@ -2916,7 +3030,19 @@ export const SchedulePage = () => {
 
                   <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 items-end">
                     <div>
-                      <Label className="text-[11px]">Operador</Label>
+                      <div className="flex items-center justify-between mb-1">
+                        <Label className="text-[11px]">Operador</Label>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            resetCollaboratorForm();
+                            setShowCollaboratorForm(true);
+                          }}
+                          className="inline-flex items-center gap-0.5 text-[11px] font-semibold text-primary hover:underline"
+                        >
+                          <Plus className="h-3 w-3" /> Novo
+                        </button>
+                      </div>
                       <Select value={splitOperator} onValueChange={setSplitOperator}>
                         <SelectTrigger className="h-8 text-xs bg-background">
                           <SelectValue placeholder="Selecione..." />
@@ -2928,7 +3054,19 @@ export const SchedulePage = () => {
                     </div>
 
                     <div>
-                      <Label className="text-[11px]">Equipamento / Máquina</Label>
+                      <div className="flex items-center justify-between mb-1">
+                        <Label className="text-[11px]">Equipamento / Máquina</Label>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            resetEquipmentForm();
+                            setShowEquipmentForm(true);
+                          }}
+                          className="inline-flex items-center gap-0.5 text-[11px] font-semibold text-primary hover:underline"
+                        >
+                          <Plus className="h-3 w-3" /> Novo
+                        </button>
+                      </div>
                       <Select value={splitEquipment} onValueChange={setSplitEquipment}>
                         <SelectTrigger className="h-8 text-xs bg-background">
                           <SelectValue placeholder="Selecione..." />
@@ -3066,15 +3204,28 @@ export const SchedulePage = () => {
 
                 <DialogFooter className="pt-3 border-t flex flex-col sm:flex-row justify-between items-center gap-2">
                   <div className="text-xs text-muted-foreground w-full sm:w-auto text-left">
-                    {parseFloat(partialExecutionForm.executedArea || "0") < remaining ? (
-                      <span className="text-amber-700 font-medium">
-                        ⚠️ Apontamento Parcial: restarão {(remaining - (parseFloat(partialExecutionForm.executedArea || "0") || 0)).toFixed(2)} ha
-                      </span>
-                    ) : (
-                      <span className="text-emerald-700 font-medium">
-                        ✓ Este apontamento cobrirá 100% do saldo restante
-                      </span>
-                    )}
+                    {(() => {
+                      const execArea = parseFloat(partialExecutionForm.executedArea || "0") || 0;
+                      if (execArea > remaining + 0.001) {
+                        return (
+                          <span className="text-red-600 font-medium">
+                            ⚠️ Área informada ({execArea.toFixed(2)} ha) excede o saldo restante ({remaining.toFixed(2)} ha)
+                          </span>
+                        );
+                      }
+                      if (execArea < remaining) {
+                        return (
+                          <span className="text-amber-700 font-medium">
+                            ⚠️ Apontamento Parcial: restarão {(remaining - execArea).toFixed(2)} ha
+                          </span>
+                        );
+                      }
+                      return (
+                        <span className="text-emerald-700 font-medium">
+                          ✓ Este apontamento cobrirá 100% do saldo restante
+                        </span>
+                      );
+                    })()}
                   </div>
                   <div className="flex gap-2 w-full sm:w-auto justify-end">
                     <Button type="button" variant="outline" size="sm" onClick={() => setIsExecutionModalOpen(false)}>
@@ -3097,7 +3248,13 @@ export const SchedulePage = () => {
                         Salvar Total ({remaining.toFixed(2)} ha)
                       </Button>
                     )}
-                    <Button id="btn-submit-exec" type="submit" size="sm" className="bg-emerald-600 hover:bg-emerald-700 text-white font-medium">
+                    <Button
+                      id="btn-submit-exec"
+                      type="submit"
+                      size="sm"
+                      disabled={(parseFloat(partialExecutionForm.executedArea || "0") || 0) <= 0 || (parseFloat(partialExecutionForm.executedArea || "0") || 0) > remaining + 0.001}
+                      className="bg-emerald-600 hover:bg-emerald-700 text-white font-medium"
+                    >
                       {parseFloat(partialExecutionForm.executedArea || "0") < remaining ? "Salvar Execução Parcial" : "Salvar Execução Total"}
                     </Button>
                   </div>
@@ -3830,6 +3987,27 @@ export const SchedulePage = () => {
           })()}
         </DialogContent>
       </Dialog>
+
+      {/* Modais Oficiais de Cadastro Rápido (Operador e Equipamento) */}
+      <CollaboratorModal
+        showCollaboratorForm={showCollaboratorForm}
+        setShowCollaboratorForm={setShowCollaboratorForm}
+        editingCollaborator={editingCollaborator}
+        collaboratorFormData={collaboratorFormData}
+        handleCollaboratorInputChange={handleCollaboratorInputChange}
+        handleCollaboratorSubmit={handleQuickCollaboratorSubmit}
+        resetCollaboratorForm={resetCollaboratorForm}
+      />
+
+      <EquipmentModal
+        showEquipmentForm={showEquipmentForm}
+        setShowEquipmentForm={setShowEquipmentForm}
+        editingEquipment={editingEquipment}
+        equipmentFormData={equipmentFormData}
+        handleEquipmentSubmit={handleQuickEquipmentSubmit}
+        resetEquipmentForm={resetEquipmentForm}
+        handleEquipmentInputChange={handleEquipmentInputChange}
+      />
     </div>
   );
 };

@@ -1,7 +1,7 @@
 # Project Task Board - FarmFlow Frontend
 
 ## 🎯 Próximos Passos / Backlog
-- [ ] **Validação E2E em navegador** das telas atualizadas (`SchedulePage`, `AnalysisPage`, `SampleLabelsDialog`, `ProductModal`, `OrdersPage`) após novas alterações.
+- [x] **Validação E2E em navegador** das telas atualizadas (`SchedulePage`, `AnalysisPage`, `SampleLabelsDialog`, `ProductModal`, `OrdersPage`) após novas alterações.
 - [ ] **Refatoração incremental de tipagem estrita** para zerar avisos de `tsc -p tsconfig.app.json --noEmit` em módulos legados.
 
 ## ✅ Concluídos Recentemente (Sprint Atual)

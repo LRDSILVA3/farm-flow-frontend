@@ -15,8 +15,9 @@
 
 ### 1. Research & Strategy
 - Search the codebase using `rg` / `Select-String` before creating or modifying UI/logic.
-- **Zero Wheel Reinvention**: Always inspect existing pages, dialogs, and UI primitives before creating any component. Reuse official dialogs and components (`ProductModal`, `StockMovementDialog`, `SampleLabelsDialog`, `OrderAnalysesDialog`, `OrderExecutionDialog`, `OrderPaymentDialog`, `OrderPrintDialog`, `DecimalInput`).
-- Check `ENGINEERING.md` and `DESIGN_SYSTEM_AND_PATTERNS.md` before proposing UI changes.
+- **Mandatory Design System Read**: ALWAYS read `.gemini/rules/DESIGN_SYSTEM_AND_PATTERNS.md` before building or editing any UI component, page, form, table, or modal.
+- **Zero Wheel Reinvention**: Always inspect existing pages, dialogs, `src/components/ui/*`, and `src/lib/utils.ts` (`formatDateBR`, `getLocalDateISO`, `formatCurrencyBRL`, `getLaboratoriesFromCollaborators`) before creating anything new. Reuse official dialogs and components (`ProductModal`, `StockMovementDialog`, `SampleLabelsDialog`, `OrderAnalysesDialog`, `OrderExecutionDialog`, `OrderPaymentDialog`, `OrderPrintDialog`, `DecimalInput`).
+- **Create & Document Rule**: If a needed UI component, token, or helper does NOT exist yet, create it following the project's tokens and patterns and **immediately document it** in `.gemini/rules/DESIGN_SYSTEM_AND_PATTERNS.md` (and keep `.agents/rules/DESIGN_SYSTEM_AND_PATTERNS.md` synchronized).
 
 ### 2. Execution & Validation
 - **Autonomous Execution**: Execute all requested code and architecture tasks autonomously.
