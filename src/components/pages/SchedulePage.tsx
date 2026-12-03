@@ -704,7 +704,7 @@ export const SchedulePage = () => {
     });
 
     const remaining = Math.max(0, totalPlanned - totalExecuted);
-    const progress = totalPlanned > 0 ? Math.min(100, Math.round((totalExecuted / totalPlanned) * 100)) : 0;
+    const progress = totalPlanned > 0 ? Math.round((totalExecuted / totalPlanned) * 100) : 0;
 
     return {
       totalPlanned,
@@ -806,7 +806,7 @@ export const SchedulePage = () => {
 
         const plotArea = plot.area > 0 ? plot.area : (totalOrdArea / pList.length) || 0;
         const remaining = Math.max(0, plotArea - plotExec);
-        const percent = plotArea > 0 ? Math.min(100, Math.round((plotExec / plotArea) * 100)) : (totalOrdExec > 0 ? 100 : 0);
+        const percent = plotArea > 0 ? Math.round((plotExec / plotArea) * 100) : (totalOrdExec > 0 ? 100 : 0);
 
         const schedulesList = Array.isArray(exec.schedules) ? exec.schedules : [];
         const hasPlotSpecificSchedules = schedulesList.some(hasSchedulePlots);
@@ -2217,7 +2217,7 @@ export const SchedulePage = () => {
                         <span className="text-muted-foreground">Progresso do Talhão:</span>
                         <span className="font-bold text-slate-900">{formatArea(executedArea)} / {formatArea(plotArea)} ({percent}%)</span>
                       </div>
-                      <Progress value={percent} className="h-2 bg-muted" />
+                      <Progress value={Math.min(100, percent)} className="h-2 bg-muted" />
                     </div>
 
                     <div className="flex flex-wrap gap-1.5 pt-2 border-t justify-end">
@@ -2336,7 +2336,7 @@ export const SchedulePage = () => {
                                       "h-1.5 rounded-full transition-all",
                                       percent >= 100 ? "bg-emerald-600" : percent > 0 ? "bg-blue-600" : "bg-muted-foreground/30"
                                     )}
-                                    style={{ width: `${percent}%` }}
+                                    style={{ width: `${Math.min(100, percent)}%` }}
                                   />
                                 </div>
                                 <div className="text-[10px] text-muted-foreground">
@@ -2452,7 +2452,7 @@ export const SchedulePage = () => {
               (sum, p) => sum + (parseFloat(p.executedArea) || 0),
               0
             );
-            const percent = totalArea > 0 ? Math.min(100, Math.round((executedArea / totalArea) * 100)) : 0;
+            const percent = totalArea > 0 ? Math.round((executedArea / totalArea) * 100) : 0;
             const remainingArea = Math.max(0, totalArea - executedArea);
             const isCanceled = execution.status === "Cancelado";
 
@@ -2505,7 +2505,7 @@ export const SchedulePage = () => {
                     <span>{formatArea(executedArea)} / {formatArea(totalArea)}</span>
                     <span className="font-bold text-primary">{percent}%</span>
                   </div>
-                  <Progress value={percent} className="h-1.5" />
+                  <Progress value={Math.min(100, percent)} className="h-1.5" />
                   <div className="text-[10px] text-muted-foreground">
                     {remainingArea > 0 ? `Faltam ${remainingArea.toFixed(2)} ha` : "100% concluído"}
                   </div>
@@ -2619,7 +2619,7 @@ export const SchedulePage = () => {
                       (sum, p) => sum + (parseFloat(p.executedArea) || 0),
                       0
                     );
-                    const percent = totalArea > 0 ? Math.min(100, Math.round((executedArea / totalArea) * 100)) : 0;
+                    const percent = totalArea > 0 ? Math.round((executedArea / totalArea) * 100) : 0;
                     const remainingArea = Math.max(0, totalArea - executedArea);
                     const isCanceled = execution.status === "Cancelado";
 
@@ -2726,7 +2726,7 @@ export const SchedulePage = () => {
                               <span className="whitespace-nowrap">{formatArea(executedArea)} / {formatArea(totalArea)}</span>
                               <span className="font-bold text-primary">{percent}%</span>
                             </div>
-                            <Progress value={percent} className="h-1.5" />
+                            <Progress value={Math.min(100, percent)} className="h-1.5" />
                             <div className="text-[10px] text-muted-foreground">
                               {remainingArea > 0 ? `Faltam ${remainingArea.toFixed(1)} ha` : "100% concluído"}
                             </div>

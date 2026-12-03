@@ -426,7 +426,7 @@ export const OrdersTable = ({
             currentOrders.map((order) => {
               const totalArea = parseFloat(order.area) || 0;
               const executedArea = order.executedArea || 0;
-              const percentExec = totalArea > 0 ? Math.min(100, (executedArea / totalArea) * 100) : 0;
+              const percentExec = totalArea > 0 ? (executedArea / totalArea) * 100 : 0;
 
               const eqProduct = Array.isArray(order.productsData)
                 ? order.productsData.find((p: any) => p.contractYears || p.anosCiclo || p.id === 'equaliza_contract')
@@ -566,7 +566,7 @@ export const OrdersTable = ({
               currentOrders.map((order) => {
                 const totalArea = parseFloat(order.area) || 0;
                 const executedArea = order.executedArea || 0;
-                const percentExec = totalArea > 0 ? Math.min(100, (executedArea / totalArea) * 100) : 0;
+                const percentExec = totalArea > 0 ? (executedArea / totalArea) * 100 : 0;
 
                 // Análises Contratadas e Realizadas (Pilar 2)
                 const totalSamples = order.totalSamples || (
@@ -700,7 +700,9 @@ export const OrdersTable = ({
                       ) : (
                         <div className="w-28 space-y-1">
                           <div className="flex justify-between text-[11px] gap-1">
-                            <span className="font-bold text-xs text-slate-900">{percentExec.toFixed(0)}%</span>
+                            <span className={cn("font-bold text-xs", percentExec > 100 ? "text-amber-700" : "text-slate-900")}>
+                              {percentExec.toFixed(0)}%
+                            </span>
                             <span className="text-muted-foreground text-[10px] whitespace-nowrap">
                               {formatArea(executedArea)} / {formatArea(totalArea)}
                             </span>
@@ -711,7 +713,7 @@ export const OrdersTable = ({
                                 "h-1.5 rounded-full transition-all",
                                 percentExec >= 100 ? "bg-emerald-600" : percentExec > 0 ? "bg-blue-600" : "bg-muted-foreground/30"
                               )}
-                              style={{ width: percentExec + '%' }}
+                              style={{ width: Math.min(100, percentExec) + '%' }}
                             />
                           </div>
                           {totalSamples > 0 ? (
