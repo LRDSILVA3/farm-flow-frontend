@@ -163,9 +163,23 @@ export const PlannedPaymentSchedulesSection: React.FC<PlannedPaymentSchedulesSec
     }
   };
 
+  // Sincroniza quando paymentSchedules é limpo externamente (ex.: troca de tipo do pedido)
+  useEffect(() => {
+    if (Array.isArray(paymentSchedules) && paymentSchedules.length === 0 && items.length > 0 && totalValue <= 0) {
+      setIsCustomized(false);
+      setItems([]);
+      lastEmittedJsonRef.current = '';
+    }
+  }, [paymentSchedules, items.length, totalValue]);
+
   // Auto-gera ou atualiza valores das parcelas quando o totalValue, modo ou 1º vencimento muda (se não customizado manualmente)
   useEffect(() => {
-    if (totalValue <= 0) return;
+    if (totalValue <= 0) {
+      if (!isCustomized && items.length > 0) {
+        emit([]);
+      }
+      return;
+    }
     if (isCustomized && items.length > 0) return;
 
     const modeToUse: PaymentPlanMode = planMode === 'personalizado' ? 'avista' : planMode;

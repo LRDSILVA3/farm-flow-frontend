@@ -109,25 +109,23 @@ export const ATVServiceForm: React.FC<ATVServiceFormProps> = ({
     if (plots && plots.length > 0) {
       return plots.map((p: any, idx: number) => {
         const area = parseFloat(p.area || '0') || initialAreaHa || 0;
-        const estTon = area > 0 ? Math.round((area / 2.42) * 3.18 * 10) / 10 : 0;
         return {
           produto: 'Calcário Dolomítico',
           idTalhao: p.name || `Talhão ${idx + 1}`,
           areaHa: area,
-          toneladas: p.toneladas ? parseFloat(p.toneladas) : estTon,
+          toneladas: p.toneladas ? parseFloat(p.toneladas) : 0,
           cobraFrete: true,
         };
       });
     }
     const defArea = initialAreaHa && initialAreaHa > 0 ? initialAreaHa : 0;
-    const estTon = defArea > 0 ? Math.round((defArea / 2.42) * 3.18 * 10) / 10 : 0;
     const defaultTalhaoName = availablePlots && availablePlots.length === 1 ? availablePlots[0].name : '';
     return [
       {
         produto: 'Calcário Dolomítico',
         idTalhao: defaultTalhaoName,
         areaHa: defArea,
-        toneladas: estTon,
+        toneladas: 0,
         cobraFrete: true,
       },
     ];
@@ -184,10 +182,7 @@ export const ATVServiceForm: React.FC<ATVServiceFormProps> = ({
             produto: prevItem?.produto || 'Calcário Dolomítico',
             idTalhao: p.name || `Talhão ${idx + 1}`,
             areaHa: area > 0 ? area : (prevItem?.areaHa || 0),
-            toneladas:
-              prevItem?.toneladas && prevItem.toneladas > 0
-                ? prevItem.toneladas
-                : (area > 0 ? Math.round((area / 2.42) * 3.18 * 10) / 10 : 0),
+            toneladas: prevItem?.toneladas && prevItem.toneladas > 0 ? prevItem.toneladas : 0,
             cobraFrete: prevItem?.cobraFrete ?? true,
           };
         });
@@ -199,7 +194,7 @@ export const ATVServiceForm: React.FC<ATVServiceFormProps> = ({
             ...prev[0],
             idTalhao: effectiveAvailablePlots && effectiveAvailablePlots.length === 1 ? effectiveAvailablePlots[0].name : prev[0].idTalhao,
             areaHa: initialAreaHa,
-            toneladas: Math.round((initialAreaHa / 2.42) * 3.18 * 10) / 10,
+            toneladas: prev[0].toneladas || 0,
             cobraFrete: true,
           }];
         }
@@ -264,14 +259,13 @@ export const ATVServiceForm: React.FC<ATVServiceFormProps> = ({
   const handleAddItem = () => {
     const nextPlot = effectiveAvailablePlots && effectiveAvailablePlots.length > itens.length ? effectiveAvailablePlots[itens.length] : null;
     const nextArea = nextPlot?.area ? parseFloat(nextPlot.area) : 0;
-    const nextTon = nextArea > 0 ? Math.round((nextArea / 2.42) * 3.18 * 10) / 10 : 0;
     const updated = [
       ...itens,
       {
         produto: availableProducts[0] || 'Calcário Dolomítico',
         idTalhao: nextPlot?.name || '',
         areaHa: nextArea,
-        toneladas: nextTon,
+        toneladas: 0,
         cobraFrete: true,
       },
     ];
@@ -291,25 +285,14 @@ export const ATVServiceForm: React.FC<ATVServiceFormProps> = ({
     const newItens = [...itens];
     newItens[index] = { ...newItens[index], [field]: value };
 
-    // Se selecionou um talhão da fazenda, puxa automaticamente a sua área e estima toneladas
+    // Se selecionou um talhão da fazenda, puxa automaticamente a sua área
     if (field === 'idTalhao') {
       const match = effectiveAvailablePlots.find((p: any) => p.name === value || p.id === value);
       if (match && match.area) {
         const numArea = parseFloat(match.area) || 0;
         if (numArea > 0) {
           newItens[index].areaHa = numArea;
-          if (newItens[index].toneladas === 0 || !newItens[index].toneladas) {
-            newItens[index].toneladas = Math.round((numArea / 2.42) * 3.18 * 10) / 10;
-          }
         }
-      }
-    }
-
-    // Se alterou a área (ha), e toneladas ainda não foi personalizada, atualiza estimativa
-    if (field === 'areaHa') {
-      const numArea = parseFloat(value as any) || 0;
-      if (numArea > 0 && (newItens[index].toneladas === 0 || !newItens[index].toneladas)) {
-        newItens[index].toneladas = Math.round((numArea / 2.42) * 3.18 * 10) / 10;
       }
     }
 
@@ -359,10 +342,14 @@ export const ATVServiceForm: React.FC<ATVServiceFormProps> = ({
           });
 
           if (it.investimentoFrete > 0) {
+            const formattedTon = (Math.round((Number(it.toneladas) || 0) * 100) / 100).toLocaleString('pt-BR', {
+              minimumFractionDigits: 0,
+              maximumFractionDigits: 2,
+            });
             prods.push({
               id: `atv_frete_${idx}`,
               type: 'FRETE_INSUMO',
-              name: `FRETE DE INSUMO (${it.produto}) - ${it.cargas} CARGA(S) [${it.toneladas} TON]`,
+              name: `FRETE DE INSUMO (${it.produto}) - ${it.cargas} CARGA(S) [${formattedTon} TON]`,
               quantity: it.cargas,
               unit: 'CARGA',
               price: Number((it.investimentoFrete / it.cargas).toFixed(2)),

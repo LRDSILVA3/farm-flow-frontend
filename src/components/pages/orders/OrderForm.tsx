@@ -386,6 +386,7 @@ export const OrderForm = ({
       case "Produto":
         return (
           <ProductOrderForm
+            key={`produto::${editingOrder?.id || "new"}`}
             initialProducts={editingOrder ? formData.productsData : undefined}
             onValuesChange={handleValuesChange}
             onProductsChange={(products) => onInputChange("productsData", products as any)}
@@ -396,7 +397,22 @@ export const OrderForm = ({
         return (
           <div>
             <Label htmlFor="service">Serviço</Label>
-            <Select value={formData.serviceName} onValueChange={(value) => onInputChange("serviceName", value)}>
+            <Select
+              value={formData.serviceName}
+              onValueChange={(value) => {
+                onInputChange("serviceName", value);
+                if (!editingOrder && value !== formData.serviceName) {
+                  onInputChange("productsData", []);
+                  onInputChange("schedules", []);
+                  onInputChange("paymentSchedules", []);
+                  onInputChange("value", "");
+                  onInputChange("numericValue", 0);
+                  onInputChange("serviceDetails", undefined);
+                  onInputChange("contractYears", undefined);
+                  setServiceDueDate("");
+                }
+              }}
+            >
               <SelectTrigger>
                 <SelectValue placeholder="Selecione um serviço" />
               </SelectTrigger>
@@ -445,19 +461,38 @@ export const OrderForm = ({
               Tipo do Pedido
             </Label>
             <Select
-              value={formData.type}
+              value={formData.type || ""}
               onValueChange={(value) => {
+                if (!editingOrder && value !== formData.type) {
+                  onInputChange("clientId", "");
+                  onInputChange("farmId", "");
+                  onInputChange("plots", []);
+                  onInputChange("area", value === "Produto" ? "0" : "");
+                  onInputChange("productsData", []);
+                  onInputChange("schedules", []);
+                  onInputChange("paymentSchedules", []);
+                  onInputChange("value", "");
+                  onInputChange("numericValue", 0);
+                  onInputChange("serviceDetails", undefined);
+                  onInputChange("contractYears", undefined);
+                  onInputChange("notes", "");
+                  setSelectedPlotIds(["todos"]);
+                  setIsConferenciaAllPlotsSelected(false);
+                  setServiceDueDate("");
+                }
                 onInputChange("type", value);
                 if (value === "Produto") {
                   onInputChange("serviceName", "Venda de Produtos");
                   onInputChange("area", "0");
                 } else if (value !== "Serviço") {
                   onInputChange("serviceName", value);
+                } else {
+                  onInputChange("serviceName", "");
                 }
               }}
             >
               <SelectTrigger className="font-medium bg-background">
-                <SelectValue />
+                <SelectValue placeholder="Selecione um tipo" />
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="Produto">🛒 Venda de Produto (Biológicos, Adjuvantes, Insumos)</SelectItem>
@@ -706,6 +741,7 @@ export const OrderForm = ({
           {/* Subformulários Especializados da Planilha Agronômica com Estabilização */}
           {activeSpecializedService === "Conferência" && (
             <ConferenciaServiceForm
+              key={`conf::${formData.type}::${formData.serviceName}::${editingOrder?.id || "new"}`}
               initialAlqueires={calculatedAlqueires}
               initialNumAnalises={parseInt(formData.productsData?.[0]?.quantity?.toString() || "0")}
               totalFarmAlqueires={currentFarmTotalAlqueires}
@@ -726,6 +762,7 @@ export const OrderForm = ({
 
           {activeSpecializedService === "Coleta Foliar" && (
             <FoliarServiceForm
+              key={`foliar::${formData.type}::${formData.serviceName}::${editingOrder?.id || "new"}`}
               initialAlqueires={calculatedAlqueires}
               initialNumPontos={
                 parseInt(
@@ -751,6 +788,7 @@ export const OrderForm = ({
 
           {activeSpecializedService === "Compactação de Solo" && (
             <CompactionServiceForm
+              key={`comp::${formData.type}::${formData.serviceName}::${editingOrder?.id || "new"}`}
               initialNumPontos={parseInt(formData.productsData?.[0]?.quantity?.toString() || "4")}
               onValuesChange={handleValuesChange}
               onProductsChange={(products) => onInputChange("productsData", products)}
@@ -760,6 +798,7 @@ export const OrderForm = ({
 
           {activeSpecializedService === "Voo de Drone (Mapeamento)" && (
             <DroneMappingServiceForm
+              key={`dmap::${formData.type}::${formData.serviceName}::${editingOrder?.id || "new"}`}
               initialAlqueires={calculatedAlqueires}
               onAreaChange={(areaHa) => {
                 const cur = parseFloat(formData.area || "0") || 0;
@@ -775,6 +814,7 @@ export const OrderForm = ({
 
           {activeSpecializedService === "Aplicação ATV" && (
             <ATVServiceForm
+              key={`atv::${formData.type}::${formData.serviceName}::${editingOrder?.id || "new"}`}
               initialDistanciaKm={40}
               initialAreaHa={parseFloat(formData.area || "0") || 0}
               plots={formData.plots || []}
@@ -794,6 +834,7 @@ export const OrderForm = ({
 
           {activeSpecializedService === "Amostragem de Solo (AP)" && (
             <SoilSamplingServiceForm
+              key={`ap::${formData.type}::${formData.serviceName}::${editingOrder?.id || "new"}`}
               initialAlqueires={
                 editingOrder && formData.productsData?.find((p: any) => p.id === 'servico_ap' || p.type === 'SERVICO_AP')?.quantity
                   ? Number(formData.productsData.find((p: any) => p.id === 'servico_ap' || p.type === 'SERVICO_AP').quantity)
@@ -822,6 +863,7 @@ export const OrderForm = ({
 
           {(activeSpecializedService === "Pulverização" || activeSpecializedService === "Pulverização com Drone") && (
             <DroneSprayingServiceForm
+              key={`dpulv::${formData.type}::${formData.serviceName}::${editingOrder?.id || "new"}`}
               initialAreaHa={parseFloat(formData.area) || 0}
               onAreaChange={(areaHa) => {
                 const cur = parseFloat(formData.area || "0") || 0;
@@ -837,6 +879,7 @@ export const OrderForm = ({
 
           {(activeSpecializedService === "Sistema Equaliza" || activeSpecializedService === "Equaliza") && (
             <EqualizaServiceForm
+              key={`eq::${formData.type}::${formData.serviceName}::${editingOrder?.id || "new"}`}
               initialAlqueires={calculatedAlqueires}
               availablePlots={formData.plots || []}
               initialSchedules={editingOrder ? (formData.schedules as any) : undefined}
@@ -872,9 +915,10 @@ export const OrderForm = ({
           )}
 
           {/* Agenda Prevista por Talhão para Todos os Serviços (Geração Automática de Agendamento Prévia) */}
-          {!isProductOrder && activeSpecializedService !== "Sistema Equaliza" && activeSpecializedService !== "Equaliza" && (
+          {Boolean(formData.type) && !isProductOrder && activeSpecializedService !== "Sistema Equaliza" && activeSpecializedService !== "Equaliza" && (
             <div className="mt-4">
               <PlannedSchedulesSection
+                key={`sched::${formData.type}::${formData.serviceName}::${editingOrder?.id || "new"}`}
                 plots={formData.plots || []}
                 totalAreaHa={parseFloat(formData.area || "0") || 0}
                 serviceName={formData.serviceName || formData.type || "Serviço"}
@@ -886,9 +930,10 @@ export const OrderForm = ({
           )}
 
           {/* Agenda de Pagamento Prevista para Todos os Serviços e Vendas (exceto Equaliza que já possui cronograma plurianual) */}
-          {activeSpecializedService !== "Sistema Equaliza" && activeSpecializedService !== "Equaliza" && (
+          {Boolean(formData.type) && activeSpecializedService !== "Sistema Equaliza" && activeSpecializedService !== "Equaliza" && (
             <div className="mt-4">
               <PlannedPaymentSchedulesSection
+                key={`pay::${formData.type}::${formData.serviceName}::${editingOrder?.id || "new"}`}
                 totalValue={
                   parseFloat(
                     String(formData.value || "0")
@@ -1000,6 +1045,7 @@ export const OrderForm = ({
                 const hasValidServiceValue = numVal > 0;
 
                 const isInvalid =
+                  !formData.type ||
                   !formData.clientId ||
                   (!isProductOrder && (!formData.farmId || !formData.area || isNaN(numArea) || numArea <= 0)) ||
                   !hasValidProduct ||
@@ -1008,6 +1054,7 @@ export const OrderForm = ({
                   !hasValidServiceValue;
 
                 const getDisabledReason = () => {
+                  if (!formData.type) return "Selecione o tipo do pedido para prosseguir";
                   if (isProductOrder && !formData.clientId) return "Selecione o cliente comprador para prosseguir";
                   if (!isProductOrder && !formData.clientId) return "Selecione o cliente para prosseguir";
                   if (!isProductOrder && !formData.farmId) return "Selecione a fazenda para prosseguir";

@@ -70,6 +70,7 @@ export const PlannedSchedulesSection: React.FC<PlannedSchedulesSectionProps> = (
   // Estado interno das linhas de agendamento por talhão
   const [scheduleRows, setScheduleRows] = useState<PlotScheduleRow[]>([]);
   const lastSignatureRef = useRef<string>('');
+  const prevServiceNameRef = useRef<string>(serviceName);
 
   const plotsSignature = useMemo(
     () =>
@@ -84,6 +85,10 @@ export const PlannedSchedulesSection: React.FC<PlannedSchedulesSectionProps> = (
   useEffect(() => {
     if (lastSignatureRef.current === plotsSignature) return;
     lastSignatureRef.current = plotsSignature;
+
+    const prevService = prevServiceNameRef.current;
+    const serviceChanged = prevService !== serviceName;
+    prevServiceNameRef.current = serviceName;
 
     const existingMap = new Map<string, any>();
     if (Array.isArray(schedules)) {
@@ -100,7 +105,14 @@ export const PlannedSchedulesSection: React.FC<PlannedSchedulesSectionProps> = (
         (schedules.length === 1 && normalizedPlots.length === 1 ? schedules[0] : null);
       const rawDate = match?.scheduledDate || match?.date;
       const initialDate = rawDate ? (rawDate.includes('T') ? rawDate.split('T')[0] : rawDate) : today;
-      const initialDesc = match?.description || `${serviceName || 'Serviço'} - ${p.name}`;
+      const defaultDesc = `${serviceName || 'Serviço'} - ${p.name}`;
+      const prevAutoDesc = `${prevService || 'Serviço'} - ${p.name}`;
+      const isStaleAutoDesc =
+        serviceChanged &&
+        (!match?.description ||
+          match.description === prevAutoDesc ||
+          match.description.endsWith(` - ${p.name}`));
+      const initialDesc = isStaleAutoDesc ? defaultDesc : (match?.description || defaultDesc);
 
       return {
         id: match?.id || `sched-plot-${idx}-${Date.now()}`,
@@ -187,16 +199,16 @@ export const PlannedSchedulesSection: React.FC<PlannedSchedulesSectionProps> = (
   }
 
   return (
-    <Card className="border border-purple-200 bg-purple-50/20 p-3.5 space-y-3 rounded-xl">
+    <Card className="border border-emerald-200 bg-emerald-50/20 p-3.5 space-y-3 rounded-xl">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b pb-2">
         <div className="flex items-center gap-2">
-          <div className="p-1 rounded bg-purple-100 text-purple-700">
+          <div className="p-1 rounded bg-emerald-100 text-emerald-700">
             <Calendar className="h-4 w-4" />
           </div>
           <div>
             <h4 className="font-bold text-xs sm:text-sm text-foreground flex items-center gap-1.5">
               <span>Agenda Prevista por Talhão</span>
-              <Badge variant="outline" className="bg-purple-50 text-purple-700 border-purple-200 text-[10px] py-0">
+              <Badge variant="outline" className="bg-emerald-50 text-emerald-700 border-emerald-200 text-[10px] py-0">
                 Geração Automática
               </Badge>
             </h4>
@@ -206,22 +218,22 @@ export const PlannedSchedulesSection: React.FC<PlannedSchedulesSectionProps> = (
           </div>
         </div>
 
-        <Badge variant="secondary" className="text-xs px-2 py-0.5 bg-purple-100/80 text-purple-900 border-purple-200 self-start sm:self-auto font-medium">
+        <Badge variant="secondary" className="text-xs px-2 py-0.5 bg-emerald-100/80 text-emerald-900 border-emerald-200 self-start sm:self-auto font-medium">
           {scheduleRows.length} {scheduleRows.length === 1 ? 'talhão planejado' : 'talhões planejados'}
         </Badge>
       </div>
 
       {/* Ferramentas de Lote / Agilidade */}
-      <div className="flex items-center gap-2 flex-wrap p-2 bg-white rounded-lg border border-purple-100 text-xs">
+      <div className="flex items-center gap-2 flex-wrap p-2 bg-white rounded-lg border border-emerald-100 text-xs">
         <div className="flex items-center gap-1.5">
-          <Clock className="h-3.5 w-3.5 text-purple-600" />
+          <Clock className="h-3.5 w-3.5 text-emerald-600" />
           <Label className="text-[11px] font-semibold text-slate-700">Data Padrão:</Label>
           <Input
             type="date"
             value={batchDate}
             onChange={(e) => setBatchDate(e.target.value)}
             disabled={disabled}
-            className="h-8 text-xs w-[155px] min-w-[155px] bg-background px-2.5"
+            className="h-8 text-xs w-[155px] min-w-[155px] bg-background px-2.5 pr-1.5"
           />
         </div>
 
@@ -231,7 +243,7 @@ export const PlannedSchedulesSection: React.FC<PlannedSchedulesSectionProps> = (
           size="sm"
           disabled={disabled || !batchDate}
           onClick={handleApplyBatchDate}
-          className="h-7 text-xs text-purple-700 border-purple-300 hover:bg-purple-50 gap-1 font-medium"
+          className="h-8 text-xs text-emerald-700 border-emerald-300 hover:bg-emerald-50 gap-1 font-medium"
         >
           <Check className="h-3 w-3" />
           Aplicar a Todos
@@ -244,10 +256,10 @@ export const PlannedSchedulesSection: React.FC<PlannedSchedulesSectionProps> = (
             size="sm"
             disabled={disabled || !batchDate}
             onClick={handleDistributeConsecutiveDays}
-            className="h-7 text-xs text-slate-700 border-slate-300 hover:bg-slate-50 gap-1 font-medium"
+            className="h-8 text-xs text-slate-700 border-slate-300 hover:bg-slate-50 gap-1 font-medium"
             title="Distribui os talhões em dias consecutivos (+1 dia a cada talhão)"
           >
-            <Sparkles className="h-3 w-3 text-purple-600" />
+            <Sparkles className="h-3 w-3 text-emerald-600" />
             Distribuir (+1 dia por talhão)
           </Button>
         )}

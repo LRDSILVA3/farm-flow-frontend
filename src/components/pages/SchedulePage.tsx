@@ -58,6 +58,7 @@ import { useCollaborators } from "@/hooks/useCollaborators";
 import { useEquipment } from "@/hooks/useEquipment";
 import { useAreaUnit } from "@/hooks/useAreaUnit";
 import { AreaUnitToggle } from "@/components/ui/area-unit-toggle";
+import { ORDER_SERVICE_KIND, resolveOrderServiceKind } from "@/constants/orderServiceTypes";
 
 interface CollaboratorOption {
   id: string;
@@ -1540,7 +1541,8 @@ export const SchedulePage = () => {
       unitPrice: number;
     }> = [];
 
-    if ((service.includes("solo") || /\bap\b/.test(service) || service.includes("amostragem")) && !service.includes("aplica") && !service.includes("atv")) {
+    const serviceKind = resolveOrderServiceKind(execution.type, execution.serviceName);
+    if (serviceKind === ORDER_SERVICE_KIND.AMOSTRAGEM_SOLO) {
       let calcCompleta = 0;
       let calcMacro = 0;
       let calc20_40 = 0;

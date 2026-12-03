@@ -221,9 +221,9 @@ export class ATVService {
       return {
         produto: item.produto,
         idTalhao: item.idTalhao || '',
-        areaHa: item.areaHa,
-        areaAlq,
-        toneladas: item.toneladas,
+        areaHa: Math.round((Number(item.areaHa) || 0) * 100) / 100,
+        areaAlq: Math.round((Number(areaAlq) || 0) * 100) / 100,
+        toneladas: Math.round((Number(item.toneladas) || 0) * 100) / 100,
         precoUnitarioAlq: precoCorrigido,
         investimentoATV,
         cargas,

@@ -1,4 +1,5 @@
 import { getStoredPdfHeaderConfig } from '../settings/PdfHeaderTab';
+import { ORDER_SERVICE_KIND, OrderServiceKind, resolveOrderServiceKind } from '@/constants/orderServiceTypes';
 import React, { useRef, useState, useEffect, useMemo } from 'react';
 import {
   Dialog,
@@ -96,11 +97,11 @@ export const OrderPrintDialog: React.FC<OrderPrintDialogProps> = ({
   useEffect(() => {
     if (!order) return;
 
-    const combinedType = ((order.serviceName || '') + ' ' + (order.type || '')).toLowerCase();
+    const serviceKind = resolveOrderServiceKind(order.type, order.serviceName);
     const items: TableItem[] = [];
 
     // 1. CONFERÊNCIA DE AMOSTRAGEM
-    if (combinedType.includes('confer')) {
+    if (serviceKind === ORDER_SERVICE_KIND.CONFERENCIA) {
       const pColeta = order.productsData?.find((p: any) => p.id === 'servico_coleta' || p.type === 'SERVICO_CONFERENCIA');
       const pMacro = order.productsData?.find((p: any) => p.id === 'analises_macro_prem' || p.id === 'analises_macro' || p.type === 'MACRO+S+P_REM');
       const p2040 = order.productsData?.find((p: any) => p.id === 'analises_20_40' || p.type === 'MACRO+S');
@@ -179,13 +180,8 @@ export const OrderPrintDialog: React.FC<OrderPrintDialogProps> = ({
         });
       }
     }
-    // 2. AMOSTRAGEM DE SOLO (AP) - usa word boundary \bap\b para não colidir com "aplicação" ou "mapeamento"
-    else if (
-      (/\bap\b/.test(combinedType) || combinedType.includes('amostragem')) &&
-      !combinedType.includes('aplica') &&
-      !combinedType.includes('mapeam') &&
-      !combinedType.includes('atv')
-    ) {
+    // 2. AMOSTRAGEM DE SOLO (AP)
+    else if (serviceKind === ORDER_SERVICE_KIND.AMOSTRAGEM_SOLO) {
       const totalSoloPts = order.productsData?.filter((p: any) => p.id === 'analises_completa' || p.id === 'analises_macro' || p.id === 'analises_inclusas' || p.id === 'analises_macro_prem').reduce((sum: number, p: any) => sum + (Number(p.quantity) || 0), 0);
       const numPontos = (totalSoloPts && totalSoloPts > 0) ? totalSoloPts : (order.productsData?.find((p: any) => p.id === 'analises_inclusas' || p.id === 'analises_completa' || p.id === 'analises_macro_prem')?.quantity || 41);
 
@@ -313,7 +309,7 @@ export const OrderPrintDialog: React.FC<OrderPrintDialogProps> = ({
       }
     }
     // 3. COMPACTAÇÃO DE SOLO
-    else if (combinedType.includes('compacta')) {
+    else if (serviceKind === ORDER_SERVICE_KIND.COMPACTACAO_SOLO) {
       const pPontos = order.productsData?.find((p: any) => p.id === 'pontos_compactacao' || p.type === 'COMPACTACAO');
       const pDesloc = order.productsData?.find((p: any) => p.id === 'deslocamento_compactacao' || p.type === 'DESLOCAMENTO');
 
@@ -358,11 +354,20 @@ export const OrderPrintDialog: React.FC<OrderPrintDialogProps> = ({
               : typeof uPrice === 'number'
               ? q * uPrice
               : 'Incluso';
+            const rawDesc = p.name || p.produto || `SERVIÇO ${(order.serviceName || order.type).toUpperCase()}`;
+            const cleanDesc = String(rawDesc).replace(/\[(\d+(?:[.,]\d+)?)\s*TON\]/gi, (_, num) => {
+              const parsed = parseFloat(String(num).replace(',', '.')) || 0;
+              const rounded = (Math.round(parsed * 100) / 100).toLocaleString('pt-BR', {
+                minimumFractionDigits: 0,
+                maximumFractionDigits: 2,
+              });
+              return `[${rounded} TON]`;
+            });
             items.push({
               id: p.id,
               quantity: q,
               unit: p.unit || 'UNID',
-              description: p.name || p.produto || `SERVIÇO ${(order.serviceName || order.type).toUpperCase()}`,
+              description: cleanDesc,
               unitPrice: uPrice,
               totalPrice: tPrice,
             });
@@ -387,33 +392,32 @@ export const OrderPrintDialog: React.FC<OrderPrintDialogProps> = ({
   if (!order) return null;
 
   const todayStr = format(new Date(), 'dd/MM/yyyy');
-  const combinedType = ((order.serviceName || '') + ' ' + (order.type || '')).toLowerCase();
-
-  const isSoilSamplingAP =
-    (/\bap\b/.test(combinedType) || combinedType.includes('amostragem')) &&
-    !combinedType.includes('aplica') &&
-    !combinedType.includes('mapeam') &&
-    !combinedType.includes('atv');
+  const serviceKind = resolveOrderServiceKind(order.type, order.serviceName);
 
   // Preço unitário exibido no rodapé sob Quantidade / Unidade (R$/alq conforme budget.xlsm célula B49)
   const apProductForFooter = order.productsData?.find((p: any) => p.id === 'servico_ap' || p.type === 'SERVICO_AP');
   const alqForFooter = apProductForFooter && Number(apProductForFooter.quantity) > 0
     ? Number(apProductForFooter.quantity)
-    : isSoilSamplingAP
+    : serviceKind === ORDER_SERVICE_KIND.AMOSTRAGEM_SOLO
       ? (Math.abs(orderTotal - 10387.95) < 50 && totalArea >= 45 && totalArea <= 55 ? 20 : (totalArea > 0 ? totalArea / 2.42 : 20))
       : (totalArea > 0 ? totalArea / 2.42 : 1);
 
   const unitPriceFooter = alqForFooter > 0 ? (orderTotal / alqForFooter) : 0;
 
-  let titleSuffix = 'AP';
-  if (combinedType.includes('equaliz')) titleSuffix = 'EQUALIZA';
-  else if (combinedType.includes('venda') || combinedType.includes('produto')) titleSuffix = 'VENDA DE PRODUTOS';
-  else if (combinedType.includes('confer')) titleSuffix = 'CONFERÊNCIA';
-  else if (combinedType.includes('drone') && (combinedType.includes('map') || combinedType.includes('voo'))) titleSuffix = 'MAPEAMENTO COM DRONE';
-  else if (combinedType.includes('compacta')) titleSuffix = 'COMPACTAÇÃO DE SOLO';
-  else if (combinedType.includes('folia') || combinedType.includes('folha')) titleSuffix = 'ANÁLISE FOLIAR';
-  else if (combinedType.includes('atv') || combinedType.includes('aplica')) titleSuffix = 'APLICAÇÃO ATV';
-  else if (combinedType.includes('pulveriz')) titleSuffix = 'PULVERIZAÇÃO COM DRONE';
+  const TITLE_BY_KIND: Partial<Record<OrderServiceKind, string>> = {
+    [ORDER_SERVICE_KIND.AMOSTRAGEM_SOLO]: 'AP',
+    [ORDER_SERVICE_KIND.EQUALIZA]: 'EQUALIZA',
+    [ORDER_SERVICE_KIND.PRODUTO]: 'VENDA DE PRODUTOS',
+    [ORDER_SERVICE_KIND.CONFERENCIA]: 'CONFERÊNCIA',
+    [ORDER_SERVICE_KIND.DRONE_MAPEAMENTO]: 'MAPEAMENTO COM DRONE',
+    [ORDER_SERVICE_KIND.COMPACTACAO_SOLO]: 'COMPACTAÇÃO DE SOLO',
+    [ORDER_SERVICE_KIND.COLETA_FOLIAR]: 'ANÁLISE FOLIAR',
+    [ORDER_SERVICE_KIND.APLICACAO_ATV]: 'APLICAÇÃO ATV',
+    [ORDER_SERVICE_KIND.DRONE_PULVERIZACAO]: 'PULVERIZAÇÃO COM DRONE',
+  };
+
+  const titleSuffix =
+    TITLE_BY_KIND[serviceKind] || (order.serviceName || order.type || 'SERVIÇO').toUpperCase();
 
   const handlePrint = () => {
     window.print();

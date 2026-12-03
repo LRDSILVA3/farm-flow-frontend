@@ -12,7 +12,7 @@ import { DecimalInput } from "@/components/ui/decimal-input";
 import { CustomerSelect } from "./CustomerSelect";
 import { CityStateSelect } from "./CityStateSelect";
 import { Farm } from "@/types/farm";
-import { useClients, Client } from "@/hooks/useClients";
+import { useClients } from "@/hooks/useClients";
 
 interface FarmFormProps {
   open: boolean;
@@ -37,8 +37,7 @@ export const FarmForm = ({
   onDeletePlot,
   onAddPlot
 }: FarmFormProps) => {
-  const { clients, loading: clientsLoading } = useClients();
-  const [customers, setCustomers] = useState<Client[]>([]);
+  const { clients: customers } = useClients();
   const [errors, setErrors] = useState<Record<string, string>>({});
 
   const parsedAreaHa = (() => {
@@ -62,12 +61,6 @@ export const FarmForm = ({
       setAlqValue(Number((parsedAreaHa / 2.42).toFixed(2)));
     }
   }, [formData.id, formData.area, open]);
-
-  useEffect(() => {
-    if (!clientsLoading) {
-      setCustomers(clients);
-    }
-  }, [clients, clientsLoading]);
 
   const getStatusColor = (status: string) => {
     switch (status) {

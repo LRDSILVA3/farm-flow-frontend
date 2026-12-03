@@ -91,3 +91,4 @@ Use os primitivos Shadcn/Radix já instalados (`button`, `card`, `dialog`, `aler
 | `CustomersForm` | `customers/CustomersForm.tsx` | Cadastro de clientes em `<Dialog>` |
 | `CustomerDossierDialog` | `customers/CustomerDossierDialog.tsx` | Dossiê consolidado do produtor |
 | `AuditLogsPanel` | `audit/AuditLogsPanel.tsx` | Consulta global de logs de auditoria |
+| `ORDER_SERVICE_KIND` / `resolveOrderServiceKind` | `constants/orderServiceTypes.ts` | Enum canônico de tipos de pedido/serviço (proibido usar `.includes("ap")` ou strings soltas) |

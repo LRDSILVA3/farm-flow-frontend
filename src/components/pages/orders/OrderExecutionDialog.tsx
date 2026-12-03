@@ -10,6 +10,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { DecimalInput } from '@/components/ui/decimal-input';
+import { resolveOrderServiceKind, SAMPLING_SERVICE_KINDS } from '@/constants/orderServiceTypes';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
@@ -123,16 +124,10 @@ export const OrderExecutionDialog: React.FC<OrderExecutionDialogProps> = ({
   }, [order]);
 
   const isSamplingService = useMemo(() => {
-    return (
-      serviceCombined.includes('amostr') ||
-      serviceCombined.includes('solo') ||
-      (/\bap\b/.test(serviceCombined) && !serviceCombined.includes('aplica') && !serviceCombined.includes('atv')) ||
-      serviceCombined.includes('confer') ||
-      serviceCombined.includes('folha') ||
-      serviceCombined.includes('foliar') ||
-      serviceCombined.includes('compacta')
+    return SAMPLING_SERVICE_KINDS.has(
+      resolveOrderServiceKind(order?.type, order?.serviceName)
     );
-  }, [serviceCombined]);
+  }, [order?.type, order?.serviceName]);
 
   const isApplicationService = useMemo(() => {
     if (!order) return false;
