@@ -402,6 +402,12 @@ export const SchedulePage = () => {
     surplusSamplesQty: 0,
     surplusEstimatedValue: 0,
     surplusDetails: "",
+    hasSurplusTon: false,
+    contractedTon: 0,
+    appliedTon: 0,
+    surplusTon: 0,
+    surplusTonValue: 0,
+    pricePerTon: 0,
   });
 
   // Form State: Incluir Análises Recomendadas (suporte a importação parcial, total e análises extras)
@@ -1119,16 +1125,6 @@ export const SchedulePage = () => {
       return;
     }
 
-    const remainingArea = Math.max(0, selectedExecution.area - selectedExecution.executedArea);
-    if (areaNum > remainingArea + 0.001) {
-      toast({
-        title: "Área excede o saldo restante",
-        description: `A área informada (${areaNum.toFixed(2)} ha) é maior que o saldo restante (${remainingArea.toFixed(2)} ha).`,
-        variant: "destructive"
-      });
-      return;
-    }
-
     try {
       const newPartial: PartialExecution = {
         id: Date.now().toString(),
@@ -1358,6 +1354,57 @@ export const SchedulePage = () => {
       detailsArray.push(`${type}: ${qty} un × R$ ${unitPrice.toFixed(2)}`);
     });
 
+    // 3b. Tonelagem contratada vs aplicada (ATV)
+    let contractedTon = 0;
+    let atvItemsValue = 0;
+    if (Array.isArray(products) && products.length > 0) {
+      products.forEach((p: any) => {
+        const idUpper = String(p.id || '').toUpperCase();
+        const typeUpper = String(p.type || '').toUpperCase();
+        const nameUpper = String(p.name || '').toUpperCase();
+        const isAuxiliary =
+          idUpper.includes('FRETE') ||
+          idUpper.includes('CARREGAMENTO') ||
+          idUpper.includes('DESLOCAMENTO') ||
+          typeUpper.includes('FRETE') ||
+          typeUpper.includes('CARREGAMENTO') ||
+          typeUpper.includes('DESLOCAMENTO') ||
+          nameUpper.startsWith('FRETE') ||
+          nameUpper.includes('CARREGAMENTO') ||
+          nameUpper.includes('DESLOCAMENTO');
+        if (!isAuxiliary) {
+          const ton = Number(p.toneladas ?? (p.unit === 'TON' ? p.quantity : 0)) || 0;
+          contractedTon += ton;
+          atvItemsValue += Number(p.totalPrice || p.price || 0) || 0;
+        }
+      });
+    }
+    contractedTon = Number(contractedTon.toFixed(2));
+
+    const allExecutionsForTon = Array.isArray(rawOrder.executions) && rawOrder.executions.length > 0
+      ? rawOrder.executions
+      : execution.partialExecutions;
+    let appliedTon = 0;
+    allExecutionsForTon.forEach((ex: any) => {
+      if (Array.isArray(ex.splits)) {
+        ex.splits.forEach((s: any) => {
+          const q = Number(s.quantity || 0) || 0;
+          const u = String(s.unit || '').trim().toLowerCase();
+          if (q > 0) {
+            if (u === 'kg') appliedTon += q / 1000;
+            else if (u === 'ton' || u === 't' || u === '') appliedTon += q;
+          }
+        });
+      }
+    });
+    appliedTon = Number(appliedTon.toFixed(2));
+
+    const hasSurplusTon = contractedTon > 0 && appliedTon > contractedTon + 0.001;
+    const surplusTon = hasSurplusTon ? Number((appliedTon - contractedTon).toFixed(2)) : 0;
+    const baseAtvValue = atvItemsValue > 0 ? atvItemsValue : origVal;
+    const pricePerTon = contractedTon > 0 && baseAtvValue > 0 ? Number((baseAtvValue / contractedTon).toFixed(2)) : 0;
+    const surplusTonValue = hasSurplusTon ? Number((surplusTon * pricePerTon).toFixed(2)) : 0;
+
     // 4. Montagem da nota automática de fechamento
     const notesParts: string[] = [];
     if (isPartial) {
@@ -1365,6 +1412,12 @@ export const SchedulePage = () => {
     } else if (isSurplusArea) {
       notesParts.push(
         `Acréscimo de área executada: ${totalExec.toFixed(2)} ha executados no campo (${totalArea.toFixed(2)} ha previstos no contrato, +${surplusAreaHa.toFixed(2)} ha excedentes a R$ ${surplusAreaValue.toFixed(2)}).`
+      );
+    }
+
+    if (hasSurplusTon) {
+      notesParts.push(
+        `Acréscimo de tonelagem aplicada (ATV): ${appliedTon.toFixed(2)} TON aplicadas (${contractedTon.toFixed(2)} TON contratadas, +${surplusTon.toFixed(2)} TON excedentes a R$ ${surplusTonValue.toFixed(2)}).`
       );
     }
 
@@ -1379,10 +1432,18 @@ export const SchedulePage = () => {
     }
 
     const autoAdjustmentNote = notesParts.join(' ');
+    const surplusExecutionAddition =
+      isSurplusArea && hasSurplusTon
+        ? Math.max(surplusAreaValue, surplusTonValue)
+        : isSurplusArea
+        ? surplusAreaValue
+        : hasSurplusTon
+        ? surplusTonValue
+        : 0;
     const baseSuggested = isPartial
-      ? Number((origVal * ratio).toFixed(2))
-      : isSurplusArea
-      ? Number((origVal + surplusAreaValue).toFixed(2))
+      ? Number(((origVal * ratio) + (hasSurplusTon ? surplusTonValue : 0)).toFixed(2))
+      : surplusExecutionAddition > 0
+      ? Number((origVal + surplusExecutionAddition).toFixed(2))
       : origVal;
     const finalSuggested = Number((baseSuggested + surplusEstimatedValue).toFixed(2));
     const executedPercentage = totalArea > 0 ? Math.round(ratio * 100) : 100;
@@ -1405,6 +1466,12 @@ export const SchedulePage = () => {
       surplusSamplesQty,
       surplusEstimatedValue,
       surplusDetails: detailsArray.join(', '),
+      hasSurplusTon,
+      contractedTon,
+      appliedTon,
+      surplusTon,
+      surplusTonValue,
+      pricePerTon,
     });
 
     setIsFinanceCompletionModalOpen(true);
@@ -3020,10 +3087,9 @@ export const SchedulePage = () => {
                     <Button
                       type="button"
                       size="sm"
-                      disabled={remaining <= 0.001}
                       onClick={() => setIsAddingNewExecution(true)}
                       className="bg-emerald-600 hover:bg-emerald-700 text-white h-8 px-3 text-xs font-medium"
-                      title={remaining <= 0.001 ? "100% da área já foi executada" : "Incluir nova execução"}
+                      title="Incluir nova execução"
                     >
                       <Plus className="h-3.5 w-3.5 mr-1" />
                       Incluir Novo
@@ -3139,24 +3205,22 @@ export const SchedulePage = () => {
                   <DialogFooter className="pt-3 border-t flex justify-between items-center gap-2">
                     <div className="text-xs text-muted-foreground">
                       {remaining <= 0.001
-                        ? "✓ 100% da área contratada já foi executada."
+                        ? "✓ 100% da área contratada já executada (novos apontamentos serão calculados como excedente)."
                         : `Saldo disponível para novos apontamentos: ${remaining.toFixed(2)} ha`}
                     </div>
                     <div className="flex gap-2">
                       <Button type="button" variant="outline" size="sm" onClick={() => setIsExecutionModalOpen(false)}>
                         Fechar
                       </Button>
-                      {remaining > 0.001 && (
-                        <Button
-                          type="button"
-                          size="sm"
-                          onClick={() => setIsAddingNewExecution(true)}
-                          className="bg-emerald-600 hover:bg-emerald-700 text-white font-medium"
-                        >
-                          <Plus className="h-3.5 w-3.5 mr-1" />
-                          Incluir Novo
-                        </Button>
-                      )}
+                      <Button
+                        type="button"
+                        size="sm"
+                        onClick={() => setIsAddingNewExecution(true)}
+                        className="bg-emerald-600 hover:bg-emerald-700 text-white font-medium"
+                      >
+                        <Plus className="h-3.5 w-3.5 mr-1" />
+                        Incluir Novo
+                      </Button>
                     </div>
                   </DialogFooter>
                 </div>
@@ -3421,9 +3485,10 @@ export const SchedulePage = () => {
                     {(() => {
                       const execArea = parseFloat(partialExecutionForm.executedArea || "0") || 0;
                       if (execArea > remaining + 0.001) {
+                        const extraHa = execArea - remaining;
                         return (
-                          <span className="text-red-600 font-medium">
-                            ⚠️ Área informada ({execArea.toFixed(2)} ha) excede o saldo restante ({remaining.toFixed(2)} ha)
+                          <span className="text-purple-700 font-medium">
+                            ⚠️ Excedente: +{extraHa.toFixed(2)} ha além do contratado — a diferença será calculada no fechamento financeiro
                           </span>
                         );
                       }
@@ -3466,10 +3531,14 @@ export const SchedulePage = () => {
                       id="btn-submit-exec"
                       type="submit"
                       size="sm"
-                      disabled={(parseFloat(partialExecutionForm.executedArea || "0") || 0) <= 0 || (parseFloat(partialExecutionForm.executedArea || "0") || 0) > remaining + 0.001}
+                      disabled={(parseFloat(partialExecutionForm.executedArea || "0") || 0) <= 0}
                       className="bg-emerald-600 hover:bg-emerald-700 text-white font-medium"
                     >
-                      {parseFloat(partialExecutionForm.executedArea || "0") < remaining ? "Salvar Execução Parcial" : "Salvar Execução Total"}
+                      {(parseFloat(partialExecutionForm.executedArea || "0") || 0) > remaining + 0.001
+                        ? "Salvar Execução (com Excedente)"
+                        : parseFloat(partialExecutionForm.executedArea || "0") < remaining
+                        ? "Salvar Execução Parcial"
+                        : "Salvar Execução Total"}
                     </Button>
                   </div>
                 </DialogFooter>
@@ -3575,16 +3644,39 @@ export const SchedulePage = () => {
                 </div>
               )}
 
-              {/* Botões Rápidos de Aplicação quando houver acréscimo de Área ou Análises */}
-              {(financeCompletionForm.isSurplusArea || financeCompletionForm.hasSurplusSamples) && (
+              {/* Destaque e Alerta para Tonelagem Excedente Aplicada (ATV) */}
+              {financeCompletionForm.hasSurplusTon && (
+                <div className="p-2.5 rounded-lg border border-purple-300 bg-purple-50/70 text-xs space-y-1.5">
+                  <div className="flex items-center gap-1.5 font-bold text-purple-900">
+                    <TrendingUp className="h-4 w-4 text-purple-600 shrink-0" />
+                    <span>Tonelagem Excedente Aplicada (+{financeCompletionForm.surplusTon.toFixed(2)} TON)</span>
+                  </div>
+                  <p className="text-purple-800 text-[11px] leading-relaxed">
+                    Foram aplicadas <strong>{financeCompletionForm.appliedTon.toFixed(2)} TON</strong> no campo ({financeCompletionForm.contractedTon.toFixed(2)} TON contratadas).
+                    Acréscimo calculado em <strong>+R$ {financeCompletionForm.surplusTonValue.toFixed(2)}</strong>
+                    {financeCompletionForm.pricePerTon > 0 ? ` (R$ ${financeCompletionForm.pricePerTon.toFixed(2)}/TON)` : ''}.
+                  </p>
+                </div>
+              )}
+
+              {/* Botões Rápidos de Aplicação quando houver acréscimo de Área, Tonelagem ou Análises */}
+              {(financeCompletionForm.isSurplusArea || financeCompletionForm.hasSurplusTon || financeCompletionForm.hasSurplusSamples) && (
                 <div className="p-2 rounded-lg bg-muted/30 border flex items-center justify-between flex-wrap gap-1.5 text-xs">
                   <span className="text-[11px] text-muted-foreground font-medium">
                     Ajuste sugerido: <strong className="text-emerald-700">R$ {financeCompletionForm.suggestedValue.toFixed(2)}</strong>
-                    {financeCompletionForm.isSurplusArea && financeCompletionForm.hasSurplusSamples
-                      ? ` (Área +R$ ${financeCompletionForm.surplusAreaValue.toFixed(2)} | Lab +R$ ${financeCompletionForm.surplusEstimatedValue.toFixed(2)})`
-                      : financeCompletionForm.isSurplusArea
-                      ? ` (Área +R$ ${financeCompletionForm.surplusAreaValue.toFixed(2)})`
-                      : ` (Lab +R$ ${financeCompletionForm.surplusEstimatedValue.toFixed(2)})`}
+                    {(() => {
+                      const parts: string[] = [];
+                      if (financeCompletionForm.isSurplusArea) {
+                        parts.push(`Área +R$ ${financeCompletionForm.surplusAreaValue.toFixed(2)}`);
+                      }
+                      if (financeCompletionForm.hasSurplusTon) {
+                        parts.push(`Tonelagem +R$ ${financeCompletionForm.surplusTonValue.toFixed(2)}`);
+                      }
+                      if (financeCompletionForm.hasSurplusSamples) {
+                        parts.push(`Lab +R$ ${financeCompletionForm.surplusEstimatedValue.toFixed(2)}`);
+                      }
+                      return parts.length > 0 ? ` (${parts.join(' | ')})` : '';
+                    })()}
                   </span>
                   <div className="flex gap-1">
                     <Button
@@ -3629,9 +3721,13 @@ export const SchedulePage = () => {
               <div>
                 <Label htmlFor="final-billing-value" className="text-xs font-semibold flex items-center justify-between">
                   <span>Valor Final a Faturar (R$)</span>
-                  {financeCompletionForm.isSurplusArea || financeCompletionForm.hasSurplusSamples ? (
+                  {financeCompletionForm.isSurplusArea || financeCompletionForm.hasSurplusTon || financeCompletionForm.hasSurplusSamples ? (
                     <span className="text-[10px] text-emerald-700 font-semibold">
-                      Com acréscimo {financeCompletionForm.isSurplusArea && financeCompletionForm.hasSurplusSamples ? '(área + análises)' : financeCompletionForm.isSurplusArea ? '(área excedente)' : '(análises)'} sugerido
+                      Com acréscimo ({[
+                        financeCompletionForm.isSurplusArea ? 'área' : null,
+                        financeCompletionForm.hasSurplusTon ? 'tonelagem' : null,
+                        financeCompletionForm.hasSurplusSamples ? 'análises' : null,
+                      ].filter(Boolean).join(' + ')}) sugerido
                     </span>
                   ) : financeCompletionForm.isPartial ? (
                     <span className="text-[10px] text-amber-600">Sugerido proporcional ao executado</span>

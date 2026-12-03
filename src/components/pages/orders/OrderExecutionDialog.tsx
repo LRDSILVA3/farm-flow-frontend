@@ -506,7 +506,7 @@ export const OrderExecutionDialog: React.FC<OrderExecutionDialogProps> = ({
       areaToExecute = parseFloat(partialArea) || 0;
     }
 
-    if (areaToExecute <= 0 && remainingArea > 0) return;
+    if (areaToExecute <= 0) return;
 
     // Análises realizadas nesta etapa
     let samplesToExecute: number | undefined = undefined;
@@ -670,23 +670,23 @@ export const OrderExecutionDialog: React.FC<OrderExecutionDialogProps> = ({
             )}
           </div>
 
-          {remainingArea <= 0 && (!totalSamples || remainingSamples <= 0) ? (
-            <div className="p-3 bg-green-50 text-green-800 border border-green-200 rounded-md text-sm flex items-center gap-2">
-              <CheckCircle2 className="h-5 w-5" />
-              Este serviço já foi 100% executado e concluído!
+          {remainingArea <= 0 && (!totalSamples || remainingSamples <= 0) && (
+            <div className="p-2.5 bg-purple-50 text-purple-900 border border-purple-200 rounded-md text-xs flex items-center gap-2">
+              <CheckCircle2 className="h-4 w-4 text-purple-600 shrink-0" />
+              <span>100% da área/amostras contratadas já foram atingidas. Novos registros abaixo serão contabilizados como excedente no fechamento.</span>
             </div>
-          ) : (
-            <div className="space-y-4">
+          )}
+          <div className="space-y-4">
               {/* Tipo de Execução */}
               <div className="space-y-2">
                 <Label className="font-semibold text-xs">Tipo de Execução nesta Etapa:</Label>
                 <RadioGroup
-                  value={executionType}
+                  value={remainingArea <= 0 && (!totalSamples || remainingSamples <= 0) ? 'partial' : executionType}
                   onValueChange={(v) => setExecutionType(v as 'total' | 'partial')}
                   className="grid grid-cols-2 gap-2"
                 >
                   <div className="flex items-center space-x-2 border rounded p-2.5 cursor-pointer hover:bg-muted/20">
-                    <RadioGroupItem value="total" id="exec-total" />
+                    <RadioGroupItem value="total" id="exec-total" disabled={remainingArea <= 0 && (!totalSamples || remainingSamples <= 0)} />
                     <Label htmlFor="exec-total" className="text-xs cursor-pointer">
                       Executar 100% ({remainingArea.toFixed(1)} ha restantes{totalSamples > 0 ? ` • ${remainingSamples} análises` : ''})
                     </Label>
@@ -695,14 +695,14 @@ export const OrderExecutionDialog: React.FC<OrderExecutionDialogProps> = ({
                   <div className="flex items-center space-x-2 border rounded p-2.5 cursor-pointer hover:bg-muted/20">
                     <RadioGroupItem value="partial" id="exec-partial" />
                     <Label htmlFor="exec-partial" className="text-xs cursor-pointer font-semibold">
-                      Execução Parcial / Por Talhão
+                      Execução Parcial / Excedente / Por Talhão
                     </Label>
                   </div>
                 </RadioGroup>
               </div>
 
               {/* Campos de Execução Parcial: Por Talhão + Totais Consolidados */}
-              {executionType === 'partial' && (
+              {(executionType === 'partial' || (remainingArea <= 0 && (!totalSamples || remainingSamples <= 0))) && (
                 <div className="space-y-3">
                   {/* Apontamento Individual por Talhão */}
                   {availablePlots.length > 0 && (
@@ -830,8 +830,13 @@ export const OrderExecutionDialog: React.FC<OrderExecutionDialogProps> = ({
                         id="partial-area"
                         value={partialArea}
                         onValueChange={(_, normalized) => setPartialArea(normalized)}
-                        placeholder={'Máximo: ' + remainingArea.toFixed(1).replace('.', ',') + ' ha'}
+                        placeholder={remainingArea > 0 ? `Saldo: ${remainingArea.toFixed(1).replace('.', ',')} ha` : 'Ex: 10,0 ha'}
                       />
+                      {parseFloat(partialArea || '0') > remainingArea + 0.001 && (
+                        <p className="text-[11px] text-purple-700 font-medium mt-1">
+                          ⚠️ Excedente: +{(parseFloat(partialArea) - remainingArea).toFixed(2)} ha além do contratado (calculado no fechamento).
+                        </p>
+                      )}
                     </div>
 
                     {totalSamples > 0 && (
@@ -844,7 +849,6 @@ export const OrderExecutionDialog: React.FC<OrderExecutionDialogProps> = ({
                           id="step-samples"
                           type="number"
                           min="0"
-                          max={remainingSamples}
                           value={stepSamples}
                           onChange={(e) => setStepSamples(e.target.value)}
                           placeholder={`Ex: 3 (Restam ${remainingSamples} de ${totalSamples})`}
@@ -1128,7 +1132,6 @@ export const OrderExecutionDialog: React.FC<OrderExecutionDialogProps> = ({
                 />
               </div>
             </div>
-          )}
 
           {/* Histórico de Execuções Anteriores */}
           {order.executions && order.executions.length > 0 && (
@@ -1208,22 +1211,20 @@ export const OrderExecutionDialog: React.FC<OrderExecutionDialogProps> = ({
           <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
             Fechar
           </Button>
-          {(remainingArea > 0 || (totalSamples > 0 && remainingSamples > 0)) && (
-            <Button
-              type="button"
-              className="bg-green-600 hover:bg-green-700 font-semibold"
-              onClick={handleConfirm}
-              disabled={
-                submitting ||
-                order.status === 'Pendente' ||
-                (executionType === 'partial' &&
-                  (!partialArea || parseFloat(partialArea) <= 0) &&
-                  (!stepSamples || parseInt(stepSamples, 10) <= 0))
-              }
-            >
-              {order.status === 'Pendente' ? 'Bloqueado: Pedido Aguardando Aprovação' : 'Confirmar Execução'}
-            </Button>
-          )}
+          <Button
+            type="button"
+            className="bg-green-600 hover:bg-green-700 font-semibold"
+            onClick={handleConfirm}
+            disabled={
+              submitting ||
+              order.status === 'Pendente' ||
+              ((executionType === 'partial' || (remainingArea <= 0 && (!totalSamples || remainingSamples <= 0))) &&
+                (!partialArea || parseFloat(partialArea) <= 0) &&
+                (!stepSamples || parseInt(stepSamples, 10) <= 0))
+            }
+          >
+            {order.status === 'Pendente' ? 'Bloqueado: Pedido Aguardando Aprovação' : 'Confirmar Execução'}
+          </Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

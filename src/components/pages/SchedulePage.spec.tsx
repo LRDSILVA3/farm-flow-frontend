@@ -143,4 +143,114 @@ describe("SchedulePage runtime audit", () => {
       expect(screen.getByRole("button", { name: /Voltar ao Histórico/i })).toBeInTheDocument();
     });
   }, 15000);
+
+  it("detects ATV surplus tonnage on Concluir without blocking surplus execution", async () => {
+    (api.get as any).mockImplementation((url: string) => {
+      if (url === "/orders") {
+        return Promise.resolve([
+          {
+            id: "ord-atv-1",
+            status: "Em Andamento",
+            client_name: "Produtor ATV",
+            farm_name: "Fazenda Calcário",
+            service_name: "Aplicação ATV",
+            area: "100",
+            value: "10000",
+            products_data: [
+              { id: "ATV-1", name: "Aplicação ATV", toneladas: 100, totalPrice: 10000, unit: "ALQ" },
+            ],
+            plots: [{ id: "p1", name: "Talhão Único", area: "100" }],
+            schedules: [{ id: "s1", plotName: "Talhão Único", scheduledDate: "2026-12-01", status: "Agendado" }],
+            executions: [
+              {
+                id: "e-atv-1",
+                date: "2026-12-02",
+                areaExecuted: 100,
+                splits: [
+                  {
+                    id: "sp-1",
+                    collaboratorName: "Operador",
+                    equipmentName: "Trator",
+                    productName: "Calcário",
+                    quantity: 120,
+                    unit: "Ton",
+                    areaHa: 100,
+                  },
+                ],
+              },
+            ],
+            created_at: "2026-12-01T10:00:00Z",
+          },
+        ]);
+      }
+      return Promise.resolve([]);
+    });
+
+    render(<SchedulePage />);
+
+    const concluirBtns = await screen.findAllByRole("button", { name: /Concluir/i }, { timeout: 5000 });
+    fireEvent.click(concluirBtns[0]);
+
+    await waitFor(() => {
+      expect(screen.getByText(/Tonelagem Excedente Aplicada \(\+20\.00 TON\)/i)).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: /Aplicar R\$ 12000\.00/i })).toBeInTheDocument();
+    }, { timeout: 5000 });
+  }, 15000);
+
+  it("ignores freight/loading items in pricePerTon and avoids double-charging when both area and tonnage exceed contracted", async () => {
+    (api.get as any).mockImplementation((url: string) => {
+      if (url === "/orders") {
+        return Promise.resolve([
+          {
+            id: "ord-atv-combo",
+            status: "Em Andamento",
+            client_name: "Produtor Combo ATV",
+            farm_name: "Fazenda Mix",
+            service_name: "Aplicação ATV",
+            area: "100",
+            value: "14000",
+            products_data: [
+              { id: "atv_app_0", type: "SERVICO_ATV", name: "APLICAÇÃO TAXA VARIÁVEL (ATV)", toneladas: 100, totalPrice: 10000, unit: "ALQ" },
+              { id: "atv_frete_0", type: "FRETE_INSUMO", name: "FRETE DE INSUMO (Calcário) - 5 CARGA(S) [100 TON]", quantity: 5, totalPrice: 3000, unit: "CARGA" },
+              { id: "atv_carregamento", type: "CARREGAMENTO_PA", name: "CARREGAMENTO", quantity: 1, totalPrice: 1000, unit: "DIÁRIA" },
+            ],
+            plots: [{ id: "p1", name: "Talhão Mix", area: "100" }],
+            schedules: [{ id: "s1", plotName: "Talhão Mix", scheduledDate: "2026-12-01", status: "Agendado" }],
+            executions: [
+              {
+                id: "e-atv-combo",
+                date: "2026-12-02",
+                areaExecuted: 110,
+                splits: [
+                  {
+                    id: "sp-1",
+                    collaboratorName: "Operador",
+                    equipmentName: "Trator",
+                    productName: "Calcário",
+                    quantity: 120,
+                    unit: "Ton",
+                    areaHa: 110,
+                  },
+                ],
+              },
+            ],
+            created_at: "2026-12-01T10:00:00Z",
+          },
+        ]);
+      }
+      return Promise.resolve([]);
+    });
+
+    render(<SchedulePage />);
+
+    const concluirBtns = await screen.findAllByRole("button", { name: /Concluir/i }, { timeout: 5000 });
+    fireEvent.click(concluirBtns[0]);
+
+    await waitFor(() => {
+      expect(screen.getByText(/Área Excedente Executada \(\+10\.00 ha\)/i)).toBeInTheDocument();
+      expect(screen.getByText(/Tonelagem Excedente Aplicada \(\+20\.00 TON\)/i)).toBeInTheDocument();
+      // Área +R$ 1400 (10/100 * 14000) vs Tonelagem +R$ 2000 (20 * 100/TON) -> aplica maior (2000) => 14000 + 2000 = 16000.00
+      expect(screen.getByRole("button", { name: /Aplicar R\$ 16000\.00/i })).toBeInTheDocument();
+    }, { timeout: 5000 });
+  }, 15000);
 });
