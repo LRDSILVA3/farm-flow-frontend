@@ -45,6 +45,8 @@ import {
   ArrowUpDown,
   MapPin,
   Grid,
+  History,
+  ArrowLeft,
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { api } from "@/services/api";
@@ -358,6 +360,7 @@ export const SchedulePage = () => {
   // Modais
   const [selectedExecution, setSelectedExecution] = useState<Execution | null>(null);
   const [isExecutionModalOpen, setIsExecutionModalOpen] = useState(false);
+  const [isAddingNewExecution, setIsAddingNewExecution] = useState(false);
   const [isScheduleModalOpen, setIsScheduleModalOpen] = useState(false);
   const [isFinanceCompletionModalOpen, setIsFinanceCompletionModalOpen] = useState(false);
   const [isIncludeAnalysesModalOpen, setIsIncludeAnalysesModalOpen] = useState(false);
@@ -999,6 +1002,7 @@ export const SchedulePage = () => {
       return;
     }
     setSelectedExecution(execution);
+    setIsAddingNewExecution(false);
     const totalArea = parseFloat(execution.area || "0");
     const alreadyDone = execution.partialExecutions.reduce((sum, p) => sum + (parseFloat(p.executedArea) || 0), 0);
     const remaining = preselectedPlotArea !== undefined && preselectedPlotArea > 0
@@ -1189,7 +1193,13 @@ export const SchedulePage = () => {
         description: `Registrado ${areaNum.toFixed(2)} ha com sucesso. Total executado: ${totalExec.toFixed(2)} ha.`
       });
 
-      setIsExecutionModalOpen(false);
+      setSelectedExecution(prev => prev ? {
+        ...prev,
+        executedArea: totalExec,
+        status: updatedStatus,
+        partialExecutions: updatedPartials,
+      } : prev);
+      setIsAddingNewExecution(false);
       fetchExecutions();
     } catch (err: any) {
       toast({ title: "Erro ao salvar execução", description: err.message, variant: "destructive" });
@@ -1199,6 +1209,7 @@ export const SchedulePage = () => {
   // Modal de Conclusão Financeira (Total ou Parcial) com verificação automática de área e amostras excedentes
   const openFinanceCompletionModal = async (execution: Execution) => {
     setSelectedExecution(execution);
+    setIsAddingNewExecution(false);
     const totalArea = parseFloat(execution.area || "0");
     const totalExec = execution.partialExecutions.reduce((sum, p) => sum + (parseFloat(p.executedArea) || 0), 0);
     const isPartial = totalArea > 0 && totalExec < totalArea - 0.001;
@@ -1449,6 +1460,7 @@ export const SchedulePage = () => {
   // Modal de Inclusão de Análises Recomendadas da Planilha (com suporte a serviço parcial, BIOAS e saldo restante)
   const openIncludeAnalysesModal = async (execution: Execution) => {
     setSelectedExecution(execution);
+    setIsAddingNewExecution(false);
     setIncludeAnalysesExecId("all");
     setIncludeAnalysesPlotId("geral");
     setExtraAnalysisType("");
@@ -2237,8 +2249,8 @@ export const SchedulePage = () => {
                           className="h-8 px-2.5 text-xs font-medium"
                           onClick={() => openExecutionModal(execution, plotName, remainingArea)}
                         >
-                          <Plus className="h-3.5 w-3.5 mr-1 text-emerald-600" />
-                          Apontar
+                          <History className="h-3.5 w-3.5 mr-1 text-emerald-600" />
+                          Execução
                         </Button>
                       )}
                       {!isCanceled && execution.status !== "Concluído" && (
@@ -2400,10 +2412,10 @@ export const SchedulePage = () => {
                                     size="sm"
                                     className="h-7 px-1.5 text-[11px] font-medium"
                                     onClick={() => openExecutionModal(execution, plotName, remainingArea)}
-                                    title={`Apontar execução em ${plotName}`}
+                                    title={`Ver histórico e incluir execução em ${plotName}`}
                                   >
-                                    <Plus className="h-3.5 w-3.5 mr-0.5 text-emerald-600" />
-                                    Apontar
+                                    <History className="h-3.5 w-3.5 mr-0.5 text-emerald-600" />
+                                    Execução
                                   </Button>
                                 )}
 
@@ -2945,29 +2957,229 @@ export const SchedulePage = () => {
         </table>
       </div>
 
-      {/* MODAL 1: REGISTRO DE EXECUÇÃO COM RATEIO POR OPERADOR/MÁQUINA */}
-      <Dialog open={isExecutionModalOpen} onOpenChange={setIsExecutionModalOpen}>
+      {/* MODAL 1: HISTÓRICO E REGISTRO DE EXECUÇÃO COM RATEIO POR OPERADOR/MÁQUINA */}
+      <Dialog open={isExecutionModalOpen} onOpenChange={(open) => {
+        setIsExecutionModalOpen(open);
+        if (!open) setIsAddingNewExecution(false);
+      }}>
         <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
-              <CheckCircle2 className="h-5 w-5 text-emerald-600" />
-              Apontamento de Campo — {selectedExecution?.clientName}
+              {isAddingNewExecution ? (
+                <CheckCircle2 className="h-5 w-5 text-emerald-600" />
+              ) : (
+                <History className="h-5 w-5 text-emerald-600" />
+              )}
+              {isAddingNewExecution
+                ? `Nova Execução — ${selectedExecution?.clientName}`
+                : `Histórico de Execuções — ${selectedExecution?.clientName}`}
             </DialogTitle>
-            <DialogDescription className="sr-only">
-              Registro de área executada em campo e rateio por operador e equipamento
+            <DialogDescription className="text-xs text-muted-foreground">
+              {selectedExecution
+                ? `${selectedExecution.serviceName} • ${selectedExecution.farmName}`
+                : "Histórico e registro de área executada em campo"}
             </DialogDescription>
           </DialogHeader>
 
           {selectedExecution && (() => {
-            const totalArea = parseFloat(selectedExecution.area || "0");
+            const totalArea = parseFloat(String(selectedExecution.area || "0"));
             const alreadyDone = selectedExecution.partialExecutions.reduce(
               (sum, p) => sum + (parseFloat(p.executedArea) || 0),
               0
             );
             const remaining = Math.max(0, totalArea - alreadyDone);
+            const rawExecs: any[] = Array.isArray(selectedExecution.rawOrder?.executions)
+              ? selectedExecution.rawOrder.executions
+              : [];
+
+            if (!isAddingNewExecution) {
+              return (
+                <div className="space-y-4">
+                  {/* Cards com Balanço da Área */}
+                  <div className="grid grid-cols-3 gap-3 p-3 bg-muted/40 rounded-lg border text-center">
+                    <div>
+                      <div className="text-xs text-muted-foreground">Área Contratada</div>
+                      <div className="text-base font-bold text-foreground">{totalArea.toFixed(2)} ha</div>
+                    </div>
+                    <div>
+                      <div className="text-xs text-muted-foreground">Já Executado</div>
+                      <div className="text-base font-bold text-emerald-600">{alreadyDone.toFixed(2)} ha</div>
+                    </div>
+                    <div>
+                      <div className="text-xs text-muted-foreground">Saldo Restante</div>
+                      <div className="text-base font-bold text-amber-600">{remaining.toFixed(2)} ha</div>
+                    </div>
+                  </div>
+
+                  {/* Cabeçalho do Histórico + Botão Incluir Novo */}
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="text-xs font-semibold text-foreground flex items-center gap-1.5">
+                      <History className="h-4 w-4 text-emerald-600" />
+                      Execuções Registradas ({selectedExecution.partialExecutions.length})
+                    </div>
+                    <Button
+                      type="button"
+                      size="sm"
+                      disabled={remaining <= 0.001}
+                      onClick={() => setIsAddingNewExecution(true)}
+                      className="bg-emerald-600 hover:bg-emerald-700 text-white h-8 px-3 text-xs font-medium"
+                      title={remaining <= 0.001 ? "100% da área já foi executada" : "Incluir nova execução"}
+                    >
+                      <Plus className="h-3.5 w-3.5 mr-1" />
+                      Incluir Novo
+                    </Button>
+                  </div>
+
+                  {/* Lista do Histórico */}
+                  {selectedExecution.partialExecutions.length === 0 ? (
+                    <div className="p-6 border border-dashed rounded-lg text-center space-y-2 bg-muted/20">
+                      <p className="text-sm font-medium text-muted-foreground">
+                        Nenhuma execução registrada para este serviço ainda.
+                      </p>
+                      <p className="text-xs text-muted-foreground">
+                        Clique em <strong>Incluir Novo</strong> para registrar o primeiro apontamento de campo.
+                      </p>
+                    </div>
+                  ) : (
+                    <div className="max-h-[45vh] overflow-y-auto space-y-2.5 pr-1">
+                      {selectedExecution.partialExecutions.map((ex, idx) => {
+                        const rawEx = rawExecs[idx] || {};
+                        const exArea = parseFloat(ex.executedArea || "0") || 0;
+                        const pct = totalArea > 0 ? Math.round((exArea / totalArea) * 100) : 0;
+                        const plotExecs: any[] = Array.isArray(rawEx.plotExecutions) ? rawEx.plotExecutions : [];
+                        const splits: any[] = Array.isArray(ex.splits) ? ex.splits : [];
+
+                        return (
+                          <div key={ex.id || idx} className="p-3 border rounded-lg bg-muted/20 space-y-2 text-xs">
+                            <div className="flex items-center justify-between gap-2 flex-wrap">
+                              <div className="flex items-center gap-2">
+                                <Badge variant="outline" className="text-[10px] font-semibold">
+                                  #{idx + 1}
+                                </Badge>
+                                <span className="font-semibold text-foreground">
+                                  {formatDate(ex.date)}
+                                </span>
+                                <span className="text-emerald-700 font-bold">
+                                  {exArea.toFixed(2)} ha
+                                </span>
+                                {totalArea > 0 && (
+                                  <span className="text-[11px] text-muted-foreground">
+                                    ({pct}%)
+                                  </span>
+                                )}
+                              </div>
+                              <Badge variant="secondary" className="text-[10px] bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                {ex.status || "Concluída"}
+                              </Badge>
+                            </div>
+
+                            {plotExecs.length > 0 && (
+                              <div className="flex flex-wrap gap-1.5 pt-1 border-t">
+                                {plotExecs.map((pe: any, pIdx: number) => (
+                                  <span
+                                    key={pe.plotId || pIdx}
+                                    className="text-[11px] bg-blue-50 text-blue-900 px-1.5 py-0.5 rounded border border-blue-200"
+                                  >
+                                    {pe.plotName}: <strong>{Number(pe.areaExecuted || 0).toFixed(2)} ha</strong>
+                                  </span>
+                                ))}
+                              </div>
+                            )}
+
+                            {splits.length > 0 && (
+                              <div className="space-y-1 pt-1 border-t">
+                                <div className="text-[11px] font-medium text-muted-foreground">
+                                  Rateio por Operador / Equipamento:
+                                </div>
+                                {splits.map((s: any, sIdx: number) => (
+                                  <div
+                                    key={s.id || sIdx}
+                                    className="text-[11px] bg-amber-50/70 border border-amber-100 rounded px-2 py-1 flex items-center justify-between gap-2 flex-wrap"
+                                  >
+                                    <span>
+                                      <strong>{s.collaboratorName}</strong>
+                                      {s.equipmentName ? ` (${s.equipmentName})` : ""}
+                                      {s.productName ? ` • ${s.quantity ? `${s.quantity} ${s.unit || ""} de ` : ""}${s.productName}` : ""}
+                                      {s.plotName ? ` • ${s.plotName}` : ""}
+                                    </span>
+                                    <span className="font-semibold">{Number(s.areaHa || 0).toFixed(2)} ha</span>
+                                  </div>
+                                ))}
+                              </div>
+                            )}
+
+                            {(ex.collaborators?.length > 0 || ex.equipmentNames?.length > 0) && (
+                              <div className="flex flex-wrap gap-3 text-[11px] text-muted-foreground pt-1 border-t">
+                                {ex.collaborators?.length > 0 && (
+                                  <span className="inline-flex items-center gap-1">
+                                    <Users className="h-3 w-3" />
+                                    {ex.collaborators.join(", ")}
+                                  </span>
+                                )}
+                                {ex.equipmentNames?.length > 0 && (
+                                  <span className="inline-flex items-center gap-1">
+                                    <Wrench className="h-3 w-3" />
+                                    {ex.equipmentNames.join(", ")}
+                                  </span>
+                                )}
+                              </div>
+                            )}
+
+                            {ex.notes && (
+                              <div className="text-[11px] text-muted-foreground italic">
+                                {ex.notes}
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+
+                  <DialogFooter className="pt-3 border-t flex justify-between items-center gap-2">
+                    <div className="text-xs text-muted-foreground">
+                      {remaining <= 0.001
+                        ? "✓ 100% da área contratada já foi executada."
+                        : `Saldo disponível para novos apontamentos: ${remaining.toFixed(2)} ha`}
+                    </div>
+                    <div className="flex gap-2">
+                      <Button type="button" variant="outline" size="sm" onClick={() => setIsExecutionModalOpen(false)}>
+                        Fechar
+                      </Button>
+                      {remaining > 0.001 && (
+                        <Button
+                          type="button"
+                          size="sm"
+                          onClick={() => setIsAddingNewExecution(true)}
+                          className="bg-emerald-600 hover:bg-emerald-700 text-white font-medium"
+                        >
+                          <Plus className="h-3.5 w-3.5 mr-1" />
+                          Incluir Novo
+                        </Button>
+                      )}
+                    </div>
+                  </DialogFooter>
+                </div>
+              );
+            }
 
             return (
               <form onSubmit={handleAddPartialExecution} className="space-y-4">
+                <div className="flex items-center justify-between">
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => setIsAddingNewExecution(false)}
+                    className="h-7 px-2 text-xs text-muted-foreground hover:text-foreground"
+                  >
+                    <ArrowLeft className="h-3.5 w-3.5 mr-1" />
+                    Voltar ao Histórico
+                  </Button>
+                  <span className="text-xs text-muted-foreground">
+                    {selectedExecution.partialExecutions.length} execução(ões) anterior(es)
+                  </span>
+                </div>
                 {/* Cards com Balanço da Área */}
                 <div className="grid grid-cols-3 gap-3 p-3 bg-muted/40 rounded-lg border text-center">
                   <div>
@@ -3230,8 +3442,8 @@ export const SchedulePage = () => {
                     })()}
                   </div>
                   <div className="flex gap-2 w-full sm:w-auto justify-end">
-                    <Button type="button" variant="outline" size="sm" onClick={() => setIsExecutionModalOpen(false)}>
-                      Cancelar
+                    <Button type="button" variant="outline" size="sm" onClick={() => setIsAddingNewExecution(false)}>
+                      Voltar
                     </Button>
                     {remaining > 0 && parseFloat(partialExecutionForm.executedArea || "0") < remaining && (
                       <Button
@@ -3667,8 +3879,9 @@ export const SchedulePage = () => {
                                 <SelectContent>
                                   <SelectItem value="geral">Todos / Geral da Fazenda</SelectItem>
                                   {rawPlots.map((p: any, pIdx: number) => {
-                                    const pid = p.id || p.name || String(pIdx);
-                                    const pname = typeof p === "string" ? p : p.name;
+                                    if (!p) return null;
+                                    const pid = typeof p === "string" || typeof p === "number" ? String(p) : (p.id || p.name || String(pIdx));
+                                    const pname = typeof p === "string" || typeof p === "number" ? String(p) : (p.name || p.id || `Talhão ${pIdx + 1}`);
                                     return (
                                       <SelectItem key={pid} value={pid}>
                                         {pname}

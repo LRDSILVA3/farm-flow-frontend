@@ -71,14 +71,15 @@ export const CustomerDossierDialog: React.FC<CustomerDossierDialogProps> = ({
   const [selectedOrderForPayment, setSelectedOrderForPayment] = useState<Order | null>(null);
   const [selectedOrderForSchedule, setSelectedOrderForSchedule] = useState<Order | null>(null);
 
-  // Pedidos vinculados ao cliente
+  // Pedidos vigentes vinculados ao cliente (exclui pedidos cancelados)
   const clientOrders = useMemo(() => {
     if (!client) return [];
     return orders.filter(
       (o) =>
-        (o.clientId && o.clientId === client.id) ||
-        (o.client?.id && o.client.id === client.id) ||
-        (o.client?.name && client.name && o.client.name.trim().toLowerCase() === client.name.trim().toLowerCase())
+        (o.status || '').trim().toLowerCase() !== 'cancelado' &&
+        ((o.clientId && o.clientId === client.id) ||
+          (o.client?.id && o.client.id === client.id) ||
+          (o.client?.name && client.name && o.client.name.trim().toLowerCase() === client.name.trim().toLowerCase()))
     );
   }, [orders, client]);
 

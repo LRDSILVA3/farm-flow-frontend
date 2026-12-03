@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, fireEvent } from "@testing-library/react";
 import { SchedulePage } from "./SchedulePage";
 import { api } from "@/services/api";
 
@@ -117,4 +117,30 @@ describe("SchedulePage runtime audit", () => {
       expect(screen.getAllByText("Aprovado").length).toBeGreaterThan(0);
     });
   });
+
+  it("renames Apontar to Execução, opens execution history first, and switches to form on Incluir Novo", async () => {
+    render(<SchedulePage />);
+
+    const execButtons = await screen.findAllByRole("button", { name: /^Execução$/i }, { timeout: 5000 });
+    expect(execButtons.length).toBeGreaterThan(0);
+    expect(screen.queryByRole("button", { name: /^Apontar$/i })).not.toBeInTheDocument();
+
+    // ord-2 (Conferência) possui 1 execução prévia de 25 ha em 2026-11-28
+    const targetBtn = execButtons[execButtons.length - 1];
+    fireEvent.click(targetBtn);
+
+    await waitFor(() => {
+      expect(screen.getByText(/Histórico de Execuções —/i)).toBeInTheDocument();
+      expect(screen.getByText(/Execuções Registradas \(1\)/i)).toBeInTheDocument();
+      expect(screen.getAllByText(/25\.00 ha/i).length).toBeGreaterThan(0);
+    });
+
+    const includeButtons = screen.getAllByRole("button", { name: /Incluir Novo/i });
+    fireEvent.click(includeButtons[0]);
+
+    await waitFor(() => {
+      expect(screen.getByText(/Nova Execução —/i)).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: /Voltar ao Histórico/i })).toBeInTheDocument();
+    });
+  }, 15000);
 });

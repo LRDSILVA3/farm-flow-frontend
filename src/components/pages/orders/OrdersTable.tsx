@@ -526,9 +526,9 @@ export const OrdersTable = ({
                       </span>
                     </div>
                     <div className="flex items-center gap-1.5 shrink-0">
-                      {(order.createdAt || (order as any).created_at) && (
+                      {order.createdAt && (
                         <span className="text-[11px] text-muted-foreground" title="Data de criação do pedido">
-                          📅 {formatDateBR(order.createdAt || (order as any).created_at)}
+                          📅 {formatDateBR(order.createdAt)}
                         </span>
                       )}
                       {order.creatorName && order.responsibleName && order.creatorName.toLowerCase().trim() !== order.responsibleName.toLowerCase().trim() && (
@@ -813,13 +813,13 @@ export const OrdersTable = ({
                                 Criador
                               </span>
                             ) : null}
-                            {(order.createdAt || (order as any).created_at) && (
+                            {order.createdAt && (
                               <span
                                 className="text-[10px] text-muted-foreground flex items-center gap-1 whitespace-nowrap"
-                                title={`Pedido criado em ${formatDateBR(order.createdAt || (order as any).created_at)}`}
+                                title={`Pedido criado em ${formatDateBR(order.createdAt)}`}
                               >
                                 <Calendar className="h-3 w-3 shrink-0" />
-                                {formatDateBR(order.createdAt || (order as any).created_at)}
+                                {formatDateBR(order.createdAt)}
                               </span>
                             )}
                           </div>
