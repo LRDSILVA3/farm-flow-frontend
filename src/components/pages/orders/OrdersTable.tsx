@@ -13,7 +13,7 @@ const formatServiceName = (name: string | null | undefined): string => {
   s = s.replace(/Sistema\s+Equaliza/gi, 'Equaliza');
   return s;
 };
-import { cn } from "@/lib/utils";
+import { cn, formatDateBR } from "@/lib/utils";
 import { useState, useEffect, useMemo } from "react";
 import { api } from "@/services/api";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -518,18 +518,25 @@ export const OrdersTable = ({
                   </div>
 
                   {/* Responsável Mobile */}
-                  <div className="flex items-center justify-between text-xs pt-1 border-t">
+                  <div className="flex items-center justify-between gap-2 text-xs pt-1 border-t flex-wrap">
                     <div className="flex items-center gap-1.5 min-w-0">
                       <span className="text-slate-500">👤</span>
                       <span className="font-medium text-foreground truncate">
                         {order.responsibleName || order.creatorName || "Sistema"}
                       </span>
                     </div>
-                    {order.creatorName && order.responsibleName && order.creatorName.toLowerCase().trim() !== order.responsibleName.toLowerCase().trim() && (
-                      <span className="text-[10px] bg-amber-50 text-amber-800 px-1.5 py-0.5 rounded border border-amber-200 shrink-0">
-                        Criado por {order.creatorName}
-                      </span>
-                    )}
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      {(order.createdAt || (order as any).created_at) && (
+                        <span className="text-[11px] text-muted-foreground" title="Data de criação do pedido">
+                          📅 {formatDateBR(order.createdAt || (order as any).created_at)}
+                        </span>
+                      )}
+                      {order.creatorName && order.responsibleName && order.creatorName.toLowerCase().trim() !== order.responsibleName.toLowerCase().trim() && (
+                        <span className="text-[10px] bg-amber-50 text-amber-800 px-1.5 py-0.5 rounded border border-amber-200 shrink-0">
+                          Criado por {order.creatorName}
+                        </span>
+                      )}
+                    </div>
                   </div>
 
                   <div className="pt-2 border-t flex justify-end">
@@ -806,6 +813,15 @@ export const OrdersTable = ({
                                 Criador
                               </span>
                             ) : null}
+                            {(order.createdAt || (order as any).created_at) && (
+                              <span
+                                className="text-[10px] text-muted-foreground flex items-center gap-1 whitespace-nowrap"
+                                title={`Pedido criado em ${formatDateBR(order.createdAt || (order as any).created_at)}`}
+                              >
+                                <Calendar className="h-3 w-3 shrink-0" />
+                                {formatDateBR(order.createdAt || (order as any).created_at)}
+                              </span>
+                            )}
                           </div>
                         );
                       })()}
