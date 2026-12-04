@@ -60,7 +60,7 @@ import { useCollaborators } from "@/hooks/useCollaborators";
 import { useEquipment } from "@/hooks/useEquipment";
 import { useAreaUnit } from "@/hooks/useAreaUnit";
 import { AreaUnitToggle } from "@/components/ui/area-unit-toggle";
-import { ORDER_SERVICE_KIND, resolveOrderServiceKind } from "@/constants/orderServiceTypes";
+import { ORDER_SERVICE_KIND, SAMPLING_SERVICE_KINDS, resolveOrderServiceKind } from "@/constants/orderServiceTypes";
 
 interface CollaboratorOption {
   id: string;
@@ -1218,15 +1218,23 @@ export const SchedulePage = () => {
 
     // 1. Amostras contratadas / previstas no pedido
     const rawOrder = execution.rawOrder || {};
+    const serviceKind = resolveOrderServiceKind(rawOrder.type || execution.type, execution.serviceName);
+    const isSamplingOrEqualiza =
+      SAMPLING_SERVICE_KINDS.has(serviceKind) || serviceKind === ORDER_SERVICE_KIND.EQUALIZA;
     const products = execution.productsData || rawOrder.products_data || [];
-    let contractedSamples = Number(rawOrder.total_samples || rawOrder.totalSamples || 0);
+    let contractedSamples = isSamplingOrEqualiza
+      ? Number(rawOrder.total_samples || rawOrder.totalSamples || 0)
+      : 0;
 
-    if (contractedSamples <= 0 && Array.isArray(products) && products.length > 0) {
+    if (isSamplingOrEqualiza && contractedSamples <= 0 && Array.isArray(products) && products.length > 0) {
       contractedSamples = products
         .filter((p: any) => {
           const id = (p.id || '').toLowerCase();
           const name = (p.name || '').toLowerCase();
           const type = (p.type || '').toUpperCase();
+          if (id === 'servico_foliar' || type === 'SERVICO_FOLIAR' || type === 'COMPACTACAO') {
+            return false;
+          }
           return (
             id.includes('analise') ||
             id.includes('amostr') ||
@@ -1355,9 +1363,10 @@ export const SchedulePage = () => {
     });
 
     // 3b. Tonelagem contratada vs aplicada (ATV)
+    const isAtvService = serviceKind === ORDER_SERVICE_KIND.APLICACAO_ATV;
     let contractedTon = 0;
     let atvItemsValue = 0;
-    if (Array.isArray(products) && products.length > 0) {
+    if (isAtvService && Array.isArray(products) && products.length > 0) {
       products.forEach((p: any) => {
         const idUpper = String(p.id || '').toUpperCase();
         const typeUpper = String(p.type || '').toUpperCase();

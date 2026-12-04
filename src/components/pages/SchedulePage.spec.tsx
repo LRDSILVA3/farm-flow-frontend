@@ -253,4 +253,43 @@ describe("SchedulePage runtime audit", () => {
       expect(screen.getByRole("button", { name: /Aplicar R\$ 16000\.00/i })).toBeInTheDocument();
     }, { timeout: 5000 });
   }, 15000);
+
+  it("does not double-count servico_foliar when detecting surplus samples in Coleta Foliar", async () => {
+    (api.get as any).mockImplementation((url: string) => {
+      if (url === "/orders") {
+        return Promise.resolve([
+          {
+            id: "ord-foliar-1",
+            status: "Em Andamento",
+            client_name: "Produtor Foliar",
+            farm_name: "Fazenda Folha",
+            service_name: "Coleta Foliar",
+            area: "24.20",
+            value: "3000",
+            products_data: [
+              { id: "servico_foliar", type: "SERVICO_FOLIAR", name: "SERVIÇO DE COLETA DE ANÁLISE FOLIAR", quantity: 10, unit: "ALQ", price: 120 },
+              { id: "analise_foliar", type: "ANALISE DE FOLIAR", name: "ANÁLISE FOLIAR (NUTRIÇÃO FOLIAR)", quantity: 20, unit: "PTOS", price: 90 },
+            ],
+            plots: [{ id: "p1", name: "Talhão Foliar", area: "24.20" }],
+            schedules: [{ id: "s1", plotName: "Talhão Foliar", scheduledDate: "2026-12-01", status: "Agendado" }],
+            executions: [
+              { id: "e-fol-1", date: "2026-12-02", areaExecuted: 24.2, samplesExecuted: 25 },
+            ],
+            created_at: "2026-12-01T10:00:00Z",
+          },
+        ]);
+      }
+      return Promise.resolve([]);
+    });
+
+    render(<SchedulePage />);
+
+    const concluirBtns = await screen.findAllByRole("button", { name: /Concluir/i }, { timeout: 5000 });
+    fireEvent.click(concluirBtns[0]);
+
+    await waitFor(() => {
+      // 25 enviadas vs 20 contratadas (não 10+20=30) => +5 excedentes
+      expect(screen.getByText(/Amostras Excedentes Detectadas \(\+5 análises\)/i)).toBeInTheDocument();
+    }, { timeout: 5000 });
+  }, 15000);
 });
